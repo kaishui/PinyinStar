@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -98,7 +99,13 @@ fun HomeScreen(
     audioPlayer: AudioPlayerPort? = null,
     welcomeMessage: String = "欢迎来到拼音星球！今天也一起和拼音小精灵学拼音吧～",
     dailyChallengeDone: Boolean = false,
-    totalStars: Int = lessonStars.values.sum()
+    totalStars: Int = lessonStars.values.sum(),
+    // ---- V3 学习节奏（与 Web 版 habit.js / review-queue.js 同口径，默认值保证旧调用方兼容）----
+    habitStreak: Int = 0,
+    todayLearned: Int = 0,
+    dailyGoal: Int = 3,
+    dueReviewCount: Int = 0,
+    onReviewClick: () -> Unit = {}
 ) {
     val displayLessons = if (lessons.size >= 8) {
         lessons.take(8)
@@ -194,6 +201,86 @@ fun HomeScreen(
                 }
             }
 
+            Spacer(Modifier.height(14.dp))
+
+            // V3 学习节奏卡片：连胜火焰 + 今日目标（x/3）进度条
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(6.dp, PinyinStarShapes.Panel, ambientColor = PinyinStarColors.SoftShadow)
+                    .clip(PinyinStarShapes.Panel)
+                    .background(PinyinStarColors.White.copy(alpha = 0.9f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (habitStreak > 0) "🔥 连续学习 $habitStreak 天" else "🔥 今天开始连续学习吧",
+                        style = PinyinStarTypography.titleMedium,
+                        fontSize = 18.sp,
+                        color = PinyinStarColors.CaramelBrown
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "今日目标 $todayLearned/${dailyGoal.coerceAtLeast(1)} 个",
+                            style = PinyinStarTypography.labelMedium,
+                            color = PinyinStarColors.TaroDeep
+                        )
+                        Text(
+                            text = when {
+                                dailyGoal > 0 && todayLearned >= dailyGoal -> "完成啦，真棒！"
+                                todayLearned > 0 -> "还差 ${(dailyGoal - todayLearned).coerceAtLeast(0)} 个"
+                                else -> "答对 3 个就完成小目标"
+                            },
+                            style = PinyinStarTypography.labelMedium,
+                            color = PinyinStarColors.SakuraDeep
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    DailyGoalBar(
+                        progress = when {
+                            dailyGoal <= 0 -> 0f
+                            else -> todayLearned.toFloat() / dailyGoal.toFloat()
+                        }
+                    )
+                }
+            }
+
+            // V3 到期复习卡片：只在有到期错题时显示，点击进入复习模式（从 dueItems 出题）
+            if (dueReviewCount > 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(6.dp, PinyinStarShapes.Card, ambientColor = PinyinStarColors.SoftShadow)
+                        .clip(PinyinStarShapes.Card)
+                        .background(PinyinStarColors.MintSoft)
+                        .border(2.dp, PinyinStarColors.MintGreen.copy(alpha = 0.6f), PinyinStarShapes.Card)
+                        .clickable(onClick = onReviewClick)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "📚 有 $dueReviewCount 个小本领该复习啦～",
+                        style = PinyinStarTypography.titleMedium,
+                        fontSize = 16.sp,
+                        color = PinyinStarColors.CaramelBrown,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "去复习 →",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PinyinStarColors.SakuraDeep
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
 
             // 每日挑战 + 家长中心入口
@@ -284,6 +371,30 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** 今日目标进度条（樱花粉 → 香芋紫渐变，与家长中心进度条同一视觉语言）。 */
+@Composable
+private fun DailyGoalBar(progress: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(12.dp)
+            .clip(PinyinStarShapes.Chip)
+            .background(PinyinStarColors.BlushPink)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .height(12.dp)
+                .clip(PinyinStarShapes.Chip)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(PinyinStarColors.SakuraPink, PinyinStarColors.TaroPurple)
+                    )
+                )
+        )
     }
 }
 

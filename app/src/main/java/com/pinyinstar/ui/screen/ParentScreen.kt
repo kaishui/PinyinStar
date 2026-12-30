@@ -48,6 +48,11 @@ import com.pinyinstar.audio.ModelDownloader
 import com.pinyinstar.core.AudioPlayerPort
 import com.pinyinstar.core.ErrorTags
 import com.pinyinstar.core.LearnerState
+import com.pinyinstar.engine.HabitData
+import com.pinyinstar.engine.HabitTracker
+import com.pinyinstar.engine.LearnerProfile
+import com.pinyinstar.engine.HabitTracker.WeakTag
+import com.pinyinstar.engine.HabitTracker.WeeklyReportInput
 import com.pinyinstar.ui.components.CandyButton
 import com.pinyinstar.ui.components.MascotMood
 import com.pinyinstar.ui.components.MascotSprite
@@ -60,8 +65,9 @@ import com.pinyinstar.ui.theme.PinyinStarTypography
 import com.pinyinstar.ui.theme.drawFourPointStar
 
 /**
- * 家长中心：学习报告、模型下载管理、音量/语速设置与隐私/许可证说明。
+ * 家长中心：学习报告、本周学习小结与每日时长提醒、模型下载管理、音量/语速设置与隐私/许可证说明。
  * [downloader] 注入 ModelDownloader 后可真实展示进度、Wi-Fi 状态并执行下载/删除。
+ * [habit] / [parentLimitMin] / [onParentLimitChange] 为 V3 学习节奏数据（habit.js 口径：连胜、本周小结、时长限制）。
  */
 @Composable
 fun ParentScreen(
@@ -74,7 +80,11 @@ fun ParentScreen(
     volume: Float = 1f,
     speed: Float = 1f,
     onVolumeChange: (Float) -> Unit = {},
-    onSpeedChange: (Float) -> Unit = {}
+    onSpeedChange: (Float) -> Unit = {},
+    habit: HabitData = HabitData(),
+    parentLimitMin: Int = HabitTracker.DEFAULT_LIMIT,
+    onParentLimitChange: (Int) -> Unit = {},
+    now: Long = System.currentTimeMillis()
 ) {
     var showPrivacy by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -155,6 +165,14 @@ fun ParentScreen(
 
             Spacer(Modifier.height(16.dp))
             ReportSection(states = states, lessonStars = lessonStars)
+            Spacer(Modifier.height(16.dp))
+            WeeklySummarySection(
+                habit = habit,
+                states = states,
+                parentLimitMin = parentLimitMin,
+                onParentLimitChange = onParentLimitChange,
+                now = now
+            )
             Spacer(Modifier.height(16.dp))
             DownloadSection(
                 specs = specs,
@@ -351,6 +369,119 @@ private fun ReportSection(
                 label = "闯关星星进度（满分 24 颗）"
             )
         }
+    }
+}
+
+// ---------------- V3：本周学习小结 + 每日时长提醒 ----------------
+
+@Composable
+private fun WeeklySummarySection(
+    habit: HabitData,
+    states: Map<String, LearnerState>,
+    parentLimitMin: Int,
+    onParentLimitChange: (Int) -> Unit,
+    now: Long
+) {
+    val values = states.values.toList()
+    val masteryPct = if (values.isEmpty()) null else (values.map { it.mastery }.average() * 20.0).coerceIn(0.0, 100.0)
+    val weakTags = values.flatMap { it.errorTags }
+        .groupingBy { it }.eachCount()
+        .entries.sortedByDescending { it.value }
+        .map { WeakTag(it.key, it.value) }
+    val report = WeeklyReportInput(
+        weakTags = weakTags,
+        practiced = values.sumOf { it.attemptCount },
+        masteryPct = masteryPct
+    )
+    val profile = LearnerProfile(states = states, habit = habit)
+    val weekly = HabitTracker.weeklySummary(profile, report, now)
+    val limitNow = HabitTracker.getLimit(parentLimitMin)
+
+    SectionCard(title = "本周学习小结") {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            StatTile(
+                label = "本周学习天数",
+                value = "${weekly.activeDays} 天",
+                tint = PinyinStarColors.MintSoft,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            StatTile(
+                label = "本周练习",
+                value = "${weekly.attempts} 题",
+                tint = PinyinStarColors.BlushPink,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            StatTile(
+                label = "本周新学会",
+                value = "${weekly.learnedCount} 个",
+                tint = PinyinStarColors.TaroSoft,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            StatTile(
+                label = "连续学习",
+                value = "${HabitTracker.streak(profile, now)} 天",
+                tint = PinyinStarColors.PeachOrange.copy(alpha = 0.6f),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        for (line in weekly.lines) {
+            Text(
+                text = "· $line",
+                style = PinyinStarTypography.bodyMedium,
+                fontSize = 15.sp,
+                color = PinyinStarColors.CaramelBrown
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("每日时长提醒", style = PinyinStarTypography.titleMedium, fontSize = 17.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (option in HabitTracker.parentLimitOptions()) {
+                val selected = option.minutes == limitNow
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(PinyinStarShapes.Chip)
+                        .background(if (selected) PinyinStarColors.SakuraPink else PinyinStarColors.BlushPink)
+                        .border(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) PinyinStarColors.SakuraDeep else PinyinStarColors.SakuraSoft,
+                            shape = PinyinStarShapes.Chip
+                        )
+                        .clickable { onParentLimitChange(option.minutes) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option.label,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = PinyinStarColors.CaramelBrown,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (limitNow <= 0) {
+                "当前：不限制时长，随时可以休息一下哦～"
+            } else {
+                "当前：连续学习 $limitNow 分钟后会提醒宝贝看看远处、休息一下眼睛～"
+            },
+            style = PinyinStarTypography.labelMedium
+        )
     }
 }
 

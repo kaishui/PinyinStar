@@ -48,11 +48,25 @@ class AdaptiveEngine(
     /** 记录最近 3 次作答结果，用于“近 3 次答错率”计算。 */
     private val recentOutcomes = LinkedHashMap<String, ArrayDeque<Boolean>>()
 
-    /** 出题主入口：相同 states + lessonId + seed 产生稳定输出。 */
+    /**
+     * 出题主入口：相同 states + lessonId + seed 产生稳定输出。
+     *
+     * @param focusItemIds 复习模式（V3 错题间隔复习队列）：非 null 时只从这些题项 itemId（如 ini_b / syl_ba1）
+     *   对应的 lesson_items 里出题（跨关卡取全部题型变体；种子数据里没有的按类别合成一题）；
+     *   为 null 时保持原有按关卡 / 每日挑战的候选池逻辑不变。
+     */
     @Synchronized
-    fun nextQuestion(states: Map<String, LearnerState>, lessonId: String?): LessonQuestion {
+    fun nextQuestion(
+        states: Map<String, LearnerState>,
+        lessonId: String?,
+        focusItemIds: Set<String>? = null
+    ): LessonQuestion {
         val random = deterministicRandom(states, lessonId)
-        val candidates = candidatesFor(lessonId, states)
+        val candidates = if (focusItemIds != null) {
+            reviewCandidates(focusItemIds)
+        } else {
+            candidatesFor(lessonId, states)
+        }
         if (candidates.isEmpty()) return fallbackQuestion(lessonId)
 
         val bandCenter = difficultyBandCenter(lessonId)
@@ -176,6 +190,37 @@ class AdaptiveEngine(
         val preferred = preferredTypesForCandidates(combined, states)
         val preferredPool = combined.filter { it.itemType in preferred }
         return if (preferredPool.isNotEmpty()) preferredPool else combined
+    }
+
+    /**
+     * 复习模式候选池：只用 focusItemIds（题项 itemId）对应的题项，跨关卡收集全部题型变体；
+     * 种子数据的 lesson_items 里没有该题项时，按类别合成一题（音节→TONE_DRILL、拼音→LISTEN_PICK、
+     * 汉字→PICK_HANZI、词语→FOLLOW_READ，与 review-queue.js 的 TYPES_BY_KIND 首选题型一致）。
+     */
+    private fun reviewCandidates(focusItemIds: Set<String>): List<LessonItem> {
+        if (focusItemIds.isEmpty()) return emptyList()
+        val byItemId = repository.lessonItems().groupBy { it.itemId }
+        val out = ArrayList<LessonItem>()
+        for (key in focusItemIds) {
+            val existing = byItemId[key]
+            if (!existing.isNullOrEmpty()) {
+                out.addAll(existing)
+            } else {
+                synthesizeReviewItem(key)?.let { out.add(it) }
+            }
+        }
+        return out
+    }
+
+    private fun synthesizeReviewItem(itemId: String): LessonItem? {
+        val type = when {
+            repository.getSyllable(itemId) != null -> ItemType.TONE_DRILL
+            repository.getPhoneme(itemId) != null -> ItemType.LISTEN_PICK
+            repository.getHanzi(itemId) != null -> ItemType.PICK_HANZI
+            repository.getWord(itemId) != null -> ItemType.FOLLOW_READ
+            else -> return null
+        }
+        return LessonItem(id = "review_$itemId", lessonId = "", itemType = type, itemId = itemId, order = 0)
     }
 
     /** 依据每个候选条目自身状态与总体最紧急错音状态确定题型偏好。 */

@@ -40,6 +40,10 @@ import androidx.compose.ui.unit.sp
 import com.pinyinstar.core.Judgement
 import com.pinyinstar.core.LearnerState
 import com.pinyinstar.core.LessonQuestion
+import com.pinyinstar.engine.HabitTracker
+import com.pinyinstar.engine.LearnerProfile
+import com.pinyinstar.engine.RepositoryReviewCatalog
+import com.pinyinstar.engine.ReviewQueue
 import com.pinyinstar.ui.components.CandyButton
 import com.pinyinstar.ui.screen.HomeScreen
 import com.pinyinstar.ui.screen.LessonScreen
@@ -181,6 +185,21 @@ private fun LearningShell(
     }
     var feedback by remember(container) { mutableStateOf<Judgement?>(null) }
 
+    // ---- V3：错题间隔复习队列（review-queue.js 口径）+ 学习节奏（habit.js 口径）----
+    val reviewCatalog = remember(container) { RepositoryReviewCatalog(container.repository) }
+    var reviewQueue by remember(container) { mutableStateOf(store.loadReviewQueue()) }
+    var habit by remember(container) { mutableStateOf(store.loadHabit()) }
+    var parentLimitMin by remember(container) { mutableStateOf(store.loadParentLimitMin()) }
+    var reviewMode by remember(container) { mutableStateOf(false) }
+    var restReminderShown by remember(container) { mutableStateOf(false) }
+    var sessionStartedAt by remember(container) { mutableStateOf(System.currentTimeMillis()) }
+    val profile = LearnerProfile(
+        states = learnerStates,
+        reviewQueue = reviewQueue,
+        habit = habit,
+        parentLimitMin = parentLimitMin
+    )
+
     val lessons = remember(container) { container.repository.lessons().take(8) }
     val lessonStars = remember(lessonBestScores, lessons) {
         lessons.associate { lesson ->
@@ -196,13 +215,23 @@ private fun LearningShell(
         ?.let { container.repository.lessonItemsFor(it).size.coerceAtLeast(1) }
         ?: 10
 
-    fun openLesson(lessonId: String?) {
-        activeLessonId = lessonId
+    /** 复习模式的本局题项：复习队列里此刻到期、且能出题（有示范音）的前 DEFAULT_SIZE 个 itemId。 */
+    fun currentReviewKeys(now: Long = System.currentTimeMillis()): Set<String> =
+        ReviewQueue.dueItems(profile, reviewCatalog, now).map { it.itemId }.toSet()
+
+    fun openLesson(lessonId: String?, review: Boolean = false) {
+        activeLessonId = if (review) null else lessonId
         feedback = null
         solvedCount = 0
         sessionStars = 0
         questionStartedAt = System.currentTimeMillis()
-        question = container.adaptiveEngine.nextQuestion(learnerStates, lessonId)
+        val keys = if (review) currentReviewKeys() else null
+        reviewMode = review && !keys.isNullOrEmpty()
+        question = if (reviewMode && keys != null) {
+            container.adaptiveEngine.nextQuestion(learnerStates, null, keys)
+        } else {
+            container.adaptiveEngine.nextQuestion(learnerStates, lessonId)
+        }
         tab = MainTab.LESSON
     }
 
@@ -212,6 +241,25 @@ private fun LearningShell(
         val updated = container.adaptiveEngine.recordResult(previous, judgement, latencyMs)
         learnerStates = learnerStates + (judgement.itemId to updated)
         store.saveLearnerState(updated)
+
+        // ---- V3：同步喂入错题间隔复习队列与学习节奏（不改变 SM-2 的 mastery / 间隔字段）----
+        // 复习队列 / 每日目标的 key 统一用题项 itemId（如 ini_b / syl_ba1 / hz_八_ba1 / 词 id），
+        // 与 Web 版的 q.itemKey 完全一致；而 learnerStates 沿用既有口径以 LessonItem.id（li_xx_yy）为键。
+        val nowMs = System.currentTimeMillis()
+        val reviewKey = question.item.itemId
+        val habitResult = HabitTracker.noteAnswer(profile, reviewKey, judgement.passed, nowMs)
+        if (habitResult.profile.habit != habit) {
+            habit = habitResult.profile.habit
+            store.saveHabit(habit)
+        }
+        // 低置信度（needReview，如录音过短 / 音量太小）不惩罚 mastery，也不把题项记成错题入队
+        if (!judgement.needReview) {
+            val reviewOutcome = ReviewQueue.onAnswer(profile, reviewKey, judgement.passed, nowMs)
+            if (reviewOutcome.profile.reviewQueue != reviewQueue) {
+                reviewQueue = reviewOutcome.profile.reviewQueue
+                store.saveReviewQueue(reviewQueue)
+            }
+        }
 
         val lessonId = question.item.lessonId
         val thresholds = container.repository.getLesson(lessonId)?.starThresholds.orEmpty()
@@ -257,7 +305,19 @@ private fun LearningShell(
         if (feedback == null) return
         feedback = null
         questionStartedAt = System.currentTimeMillis()
-        question = container.adaptiveEngine.nextQuestion(learnerStates, activeLessonId)
+        if (reviewMode) {
+            // 复习模式：答过一题后该题项已不再「此刻到期」，重新取到期清单；全部巩固 / 推迟完则回到首页
+            val keys = currentReviewKeys()
+            if (keys.isEmpty()) {
+                reviewMode = false
+                activeLessonId = null
+                tab = MainTab.HOME
+                return
+            }
+            question = container.adaptiveEngine.nextQuestion(learnerStates, null, keys)
+        } else {
+            question = container.adaptiveEngine.nextQuestion(learnerStates, activeLessonId)
+        }
     }
 
     // 展示判题反馈后自动进入下一题；也可点击反馈卡上的「下一题」提前推进
@@ -267,6 +327,22 @@ private fun LearningShell(
             advanceQuestion()
         }
     }
+
+    // V3 每日时长提醒：家长设置的时长到点后弹一次温柔提醒（limit = 0 时 shouldRest 恒为 false，不提醒）
+    LaunchedEffect(parentLimitMin) {
+        while (true) {
+            delay(15_000L)
+            val limit = HabitTracker.getLimit(parentLimitMin)
+            if (!restReminderShown && HabitTracker.shouldRest(sessionStartedAt, limit, System.currentTimeMillis())) {
+                restReminderShown = true
+            }
+        }
+    }
+
+    val uiNow = System.currentTimeMillis()
+    val streakDays = HabitTracker.streak(profile, uiNow)
+    val todayLearnedCount = HabitTracker.todayLearned(profile, uiNow)
+    val dueReviewCount = ReviewQueue.summary(profile, uiNow).dueCount
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
@@ -282,7 +358,12 @@ private fun LearningShell(
                     lockedLessonIds = lockedLessonIds,
                     audioPlayer = container.audioRouter,
                     welcomeMessage = stringResource(R.string.home_welcome),
-                    dailyChallengeDone = dailyChallengeDone
+                    dailyChallengeDone = dailyChallengeDone,
+                    habitStreak = streakDays,
+                    todayLearned = todayLearnedCount,
+                    dailyGoal = HabitTracker.DAILY_GOAL,
+                    dueReviewCount = dueReviewCount,
+                    onReviewClick = { openLesson(null, review = true) }
                 )
 
                 MainTab.LESSON -> {
@@ -319,7 +400,10 @@ private fun LearningShell(
                             onTrace = { strokes -> runJudge(userStrokes = strokes) },
                             judgement = feedback,
                             onNext = { advanceQuestion() },
-                            onBack = { tab = MainTab.HOME },
+                            onBack = {
+                                reviewMode = false
+                                tab = MainTab.HOME
+                            },
                             audioPlayer = container.audioRouter,
                             recorder = container.cmnPlayer,
                             toneScorer = container.toneScorer,
@@ -348,6 +432,15 @@ private fun LearningShell(
                     onSpeedChange = { newValue ->
                         speed = newValue
                         store.saveSpeed(newValue)
+                    },
+                    habit = habit,
+                    parentLimitMin = HabitTracker.getLimit(profile),
+                    onParentLimitChange = { minutes ->
+                        val result = HabitTracker.setLimit(profile, minutes)
+                        parentLimitMin = result.profile.parentLimitMin
+                        store.saveParentLimitMin(parentLimitMin)
+                        sessionStartedAt = System.currentTimeMillis()
+                        restReminderShown = false
                     }
                 )
             }
@@ -387,6 +480,34 @@ private fun LearningShell(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+
+    // V3 休息提醒（habit.js shouldRest / restCardText 口径）：到点后温柔提示一次
+    if (restReminderShown) {
+        AlertDialog(
+            onDismissRequest = {
+                restReminderShown = false
+                sessionStartedAt = System.currentTimeMillis()
+            },
+            title = { Text(text = "休息一下眼睛吧", style = PinyinStarTypography.headlineMedium) },
+            text = {
+                Text(
+                    text = HabitTracker.restCardText(HabitTracker.getLimit(parentLimitMin)),
+                    style = PinyinStarTypography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        restReminderShown = false
+                        sessionStartedAt = System.currentTimeMillis()
+                    }
+                ) {
+                    Text(text = "知道啦", fontWeight = FontWeight.Bold, color = PinyinStarColors.CaramelBrown)
+                }
+            },
+            containerColor = PinyinStarColors.CreamWhite
+        )
     }
 }
 

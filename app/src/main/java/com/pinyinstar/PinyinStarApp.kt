@@ -10,10 +10,13 @@ import com.pinyinstar.audio.ModelDownloader
 import com.pinyinstar.core.LearnerState
 import com.pinyinstar.data.PinyinRepository
 import com.pinyinstar.engine.AdaptiveEngine
+import com.pinyinstar.engine.HabitData
+import com.pinyinstar.engine.HabitTracker
 import com.pinyinstar.engine.JniLlmBackend
 import com.pinyinstar.engine.LlmQuestionEnhancer
 import com.pinyinstar.engine.NoopLlmBackend
 import com.pinyinstar.engine.PinyinRules
+import com.pinyinstar.engine.ReviewEntry
 import com.pinyinstar.engine.SM2Scheduler
 import com.pinyinstar.judge.AsrJudge
 import com.pinyinstar.judge.JudgePipeline
@@ -125,7 +128,10 @@ class AppContainer(context: Context) {
 
 /**
  * 本地学习状态持久化（SharedPreferences + org.json，不上传、不依赖外部数据库）。
- * 保存 learner_state（SM-2 掌握度 / 错音标签）、关卡最高分、语速音量与隐私同意标记。
+ * 保存 learner_state（SM-2 掌握度 / 错音标签）、关卡最高分、语速音量与隐私同意标记；
+ * V3 起新增：review_queue（错题间隔复习队列 review-queue.js 口径）、habit（连胜 / 每日目标 / 本周小结
+ * habit.js 口径）、parent_limit_min（家长时长限制，缺省表示未设置 = 默认 20 分钟）。
+ * 旧版本升级后这三个 key 不存在，读取时返回空队列 / 空 habit / null，天然兼容旧数据。
  */
 class LearnerStore(context: Context) {
 
@@ -222,6 +228,117 @@ class LearnerStore(context: Context) {
         prefs.edit().putBoolean(KEY_DAILY_DONE, done).apply()
     }
 
+    // ---------------- V3：错题间隔复习队列 ----------------
+
+    /** 读取 review_queue：key 为题项 itemId（ini_b / syl_ba1 / hz_八_ba1 / 词 id），缺省 / 损坏返回空表。 */
+    fun loadReviewQueue(): Map<String, ReviewEntry> {
+        val raw = prefs.getString(KEY_REVIEW_QUEUE, null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val result = LinkedHashMap<String, ReviewEntry>(root.length())
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val o = root.optJSONObject(key) ?: continue
+                result[key] = ReviewEntry(
+                    stage = o.optInt("stage", 0),
+                    dueAt = if (o.has("dueAt")) o.optLong("dueAt", ReviewEntry.NO_DUE) else ReviewEntry.NO_DUE,
+                    addedAt = o.optLong("addedAt", 0L),
+                    lastAt = o.optLong("lastAt", 0L),
+                    wrong = o.optInt("wrong", 0)
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveReviewQueue(queue: Map<String, ReviewEntry>) {
+        val root = JSONObject()
+        for ((key, entry) in queue) {
+            val o = JSONObject().apply {
+                put("stage", entry.stage)
+                if (entry.dueAt != ReviewEntry.NO_DUE) put("dueAt", entry.dueAt)
+                put("addedAt", entry.addedAt)
+                put("lastAt", entry.lastAt)
+                put("wrong", entry.wrong)
+            }
+            root.put(key, o)
+        }
+        prefs.edit().putString(KEY_REVIEW_QUEUE, root.toString()).apply()
+    }
+
+    // ---------------- V3：学习节奏（连胜 / 每日目标 / 本周小结）----------------
+
+    /** 读取 habit：{days:[], counts:{date:n}, learned:{date:{key:true}}, lastAt}，缺省返回空 [HabitData]。 */
+    fun loadHabit(): HabitData {
+        val raw = prefs.getString(KEY_HABIT, null) ?: return HabitData()
+        return try {
+            val root = JSONObject(raw)
+            val days = ArrayList<String>()
+            root.optJSONArray("days")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val d = arr.optString(i)
+                    if (d.isNotBlank()) days.add(d)
+                }
+            }
+            val counts = LinkedHashMap<String, Int>()
+            root.optJSONObject("counts")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    counts[k] = obj.optInt(k, 0)
+                }
+            }
+            val learned = LinkedHashMap<String, Map<String, Boolean>>()
+            root.optJSONObject("learned")?.let { obj ->
+                val dayKeys = obj.keys()
+                while (dayKeys.hasNext()) {
+                    val day = dayKeys.next()
+                    val dayObj = obj.optJSONObject(day) ?: continue
+                    val map = LinkedHashMap<String, Boolean>()
+                    val itemKeys = dayObj.keys()
+                    while (itemKeys.hasNext()) {
+                        val k = itemKeys.next()
+                        if (dayObj.optBoolean(k, false)) map[k] = true
+                    }
+                    learned[day] = map
+                }
+            }
+            HabitData(days = days, counts = counts, learned = learned, lastAt = root.optLong("lastAt", 0L))
+        } catch (_: Exception) {
+            HabitData()
+        }
+    }
+
+    fun saveHabit(habit: HabitData) {
+        val root = JSONObject()
+        root.put("days", JSONArray(habit.days))
+        val counts = JSONObject()
+        for ((date, n) in habit.counts) counts.put(date, n)
+        root.put("counts", counts)
+        val learned = JSONObject()
+        for ((date, map) in habit.learned) {
+            val dayObj = JSONObject()
+            for ((itemKey, v) in map) if (v) dayObj.put(itemKey, true)
+            learned.put(date, dayObj)
+        }
+        root.put("learned", learned)
+        root.put("lastAt", habit.lastAt)
+        prefs.edit().putString(KEY_HABIT, root.toString()).apply()
+    }
+
+    /** 家长时长限制（分钟）；未设置返回 null（口径交给 HabitTracker.getLimit 取默认 20）。 */
+    fun loadParentLimitMin(): Int? =
+        if (prefs.contains(KEY_PARENT_LIMIT)) prefs.getInt(KEY_PARENT_LIMIT, HabitTracker.DEFAULT_LIMIT) else null
+
+    fun saveParentLimitMin(minutes: Int?) {
+        val editor = prefs.edit()
+        if (minutes == null) editor.remove(KEY_PARENT_LIMIT) else editor.putInt(KEY_PARENT_LIMIT, minutes)
+        editor.apply()
+    }
+
     fun isPrivacyAccepted(): Boolean = prefs.getBoolean(KEY_CONSENT, false)
     fun setPrivacyAccepted(accepted: Boolean) {
         prefs.edit().putBoolean(KEY_CONSENT, accepted).apply()
@@ -233,6 +350,8 @@ class LearnerStore(context: Context) {
             .remove(KEY_STATES)
             .remove(KEY_LESSON_SCORES)
             .remove(KEY_DAILY_DONE)
+            .remove(KEY_REVIEW_QUEUE)
+            .remove(KEY_HABIT)
             .apply()
     }
 
@@ -244,6 +363,9 @@ class LearnerStore(context: Context) {
         private const val KEY_SPEED = "audio_speed"
         private const val KEY_DAILY_DONE = "daily_challenge_done"
         private const val KEY_CONSENT = "privacy_consent_accepted"
+        private const val KEY_REVIEW_QUEUE = "review_queue"
+        private const val KEY_HABIT = "habit"
+        private const val KEY_PARENT_LIMIT = "parent_limit_min"
 
         fun hasConsent(context: Context): Boolean =
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
