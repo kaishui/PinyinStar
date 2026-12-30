@@ -829,7 +829,8 @@ private fun FollowReadBody(
                             )
                         )
                     )
-                    .pointerInput(Unit) {
+                    // key 绑定 micGranted：授权状态变化后重建手势协程，避免旧闭包读到未授权的旧值
+                    .pointerInput(micGranted) {
                         detectTapGestures(
                             onPress = {
                                 startRecording()

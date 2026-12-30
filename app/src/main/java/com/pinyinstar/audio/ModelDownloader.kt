@@ -233,19 +233,26 @@ class ModelDownloader(
     }
 
     fun isWifiConnected(): Boolean {
-        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        if (allowMobileData) return true
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val network = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(network) ?: return false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-        } else {
-            @Suppress("DEPRECATION")
-            cm.activeNetworkInfo?.let { info ->
-                info.isConnected && info.type == ConnectivityManager.TYPE_WIFI
-            } ?: false
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+            if (allowMobileData) return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val network = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.let { info ->
+                    info.isConnected && info.type == ConnectivityManager.TYPE_WIFI
+                } ?: false
+            }
+        } catch (_: SecurityException) {
+            // 缺少 ACCESS_NETWORK_STATE 或系统策略限制时按「非 Wi-Fi」处理，避免崩溃
+            false
+        } catch (_: Exception) {
+            false
         }
     }
 

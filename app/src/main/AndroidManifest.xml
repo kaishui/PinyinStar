@@ -4,6 +4,8 @@
     <!-- 仅在 Wi-Fi 下按需下载离线模型与 audio-cmn 音节包；不上传任何儿童数据 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 读取当前网络类型以判断是否处于 Wi-Fi（ModelDownloader.isWifiConnected） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 跟读评测：16kHz PCM 在设备端即时评分，不落盘、不上传 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 预留给长时间下载/录音的前台服务（Android 14+ 如需前台服务类型另需 FOREGROUND_SERVICE_MICROPHONE / DATA_SYNC） -->
