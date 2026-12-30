@@ -122,3 +122,11 @@ $ node send.js --dry-run --reports reports.sample.json
 - 周报内容由小程序端 `utils/weekly.js` 的 `buildWeekly()` 生成（口径与 Web 的 `habit.weeklySummary` 一致：本周练习天数 / 答题数 / 学会数）；Web 家长中心目前是「复制周报发家人 + 微信订阅说明卡」，不直接发微信消息。
 - 小程序端配置：`PinyinStarMiniapp/config.js`（`WEEKLY_TEMPLATE_ID` / `SUBSCRIBE_ENABLED` / `WEEKLY_PAGE` / `WEEKLY_SEND_HOUR`），订阅请求逻辑：`PinyinStarMiniapp/utils/subscribe.js`。
 - 脚本行为测试：`node tools/weekly-report-sender/send.test.js`（46 项：payload 组装、fieldMap 覆盖、thing/phrase 截断、number 校验、空 openid 跳过、dry-run 不联网、坏 reports 文件、重试/并发/汇总、runCli 退出码）。
+
+## 本地模拟全链路测试（不联网、无需真实 AppID）
+
+```bash
+node tools/weekly-report-sender/mock_e2e_test.js
+```
+
+会起一个本地 mock 微信接口（`/cgi-bin/token` + `/cgi-bin/message/subscribe/send`），用真实 CLI 走完「取 access_token → 组装模板 payload → 批量发送 → 跳过空 openid → 失败统计（errcode 40003）」，验证非 dry-run 的发送路径。16 项断言全过即通过。
