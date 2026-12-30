@@ -186,3 +186,65 @@
   line-height: 1.6;
 }
 .pron-report-note { margin-top: 18rpx; font-size: 21rpx; color: #B0A2A2; line-height: 1.5; }
+
+/* 家长报告 · 每周学习报告 + 微信订阅周报 */
+.weekly-card {
+  margin-top: 18rpx;
+  padding: 28rpx;
+  background: linear-gradient(165deg, #FFF8EE 0%, #FFFFFF 70%);
+  border-color: #FBEBD3;
+}
+.weekly-head { margin-bottom: 14rpx; }
+.weekly-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #8A6F3E;
+  line-height: 1.4;
+}
+.weekly-stats {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: #A88A8A;
+}
+.weekly-lines { padding: 6rpx 0 4rpx; }
+.weekly-line {
+  font-size: 26rpx;
+  color: #6B4F4F;
+  line-height: 1.75;
+  word-break: break-all;
+}
+.weekly-actions {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 22rpx;
+}
+.weekly-btn {
+  flex: 1;
+  min-height: 88rpx;
+  padding: 0 12rpx;
+  font-size: 27rpx;
+  font-weight: 700;
+  border-radius: 999rpx;
+  line-height: 1.2;
+}
+.weekly-sub-state {
+  margin-top: 18rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 24rpx;
+  background: #FBF7F2;
+  border: 2rpx solid #F2E8DA;
+  font-size: 23rpx;
+  color: #8A7A6A;
+  line-height: 1.6;
+}
+.weekly-sub-on {
+  background: #E9F8F1;
+  border-color: #CDEEDD;
+  color: #2F9E76;
+}
+.weekly-note {
+  margin-top: 14rpx;
+  font-size: 21rpx;
+  color: #B0A2A2;
+  line-height: 1.6;
+}

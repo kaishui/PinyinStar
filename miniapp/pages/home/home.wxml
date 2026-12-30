@@ -20,6 +20,8 @@
     <view class="hero-text">
       <view class="hello">嗨～我是拼音小精灵</view>
       <view class="greeting">{{greeting}}</view>
+      <!-- 连胜火焰：没有练习数据（streak=0）时不显示 -->
+      <view wx:if="{{streak > 0}}" class="streak-chip">🔥 连续学习 <text class="streak-num">{{streak}}</text> 天</view>
     </view>
     <view class="star-badge">
       <text class="star-icon">★</text>
@@ -40,6 +42,14 @@
     <view class="stat-card stat-parent" bindtap="goParent">
       <view class="stat-num">家长</view>
       <view class="stat-label">学习报告 ›</view>
+    </view>
+  </view>
+
+  <!-- 今日目标进度（学习节奏）：新用户没有练习数据时整条不显示 -->
+  <view wx:if="{{showHabit}}" class="goal-card {{goalDone ? 'goal-done' : ''}}">
+    <view class="goal-text">{{goalText}}</view>
+    <view class="goal-track">
+      <view class="goal-fill" style="width: {{goalPct}}%"></view>
     </view>
   </view>
 

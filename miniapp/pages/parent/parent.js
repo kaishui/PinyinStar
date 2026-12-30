@@ -1,5 +1,7 @@
 const ds = require('../../utils/dataset.js');
 const store = require('../../utils/store.js');
+const weekly = require('../../utils/weekly.js');
+const subscribe = require('../../utils/subscribe.js');
 
 const TAG_LABEL = {
   TONE: '声调',
@@ -23,6 +25,14 @@ Page({
     pron: { count: 0, avgScore: 0, avgTone: 0, avgPhone: 0, weakText: '' },
     sound: true,
     hasProgress: false,
+    // 每周学习报告（📅）
+    weeklyTitle: '本周学习报告',
+    weeklyStats: '',
+    weeklyLines: [],
+    // 微信订阅周报（🔔）：未配置模板时 subEnabled=false，按钮仍可点，会弹出「未开通」说明
+    subText: '',
+    subEnabled: false,
+    subscribed: false,
   },
 
   onShow() {
@@ -53,6 +63,22 @@ Page({
     const pronRep = report.pron || { count: 0, avgScore: 0, avgTone: 0, avgPhone: 0, weakest: [] };
     const pronWeakText = (pronRep.weakest || []).map((it) => this.labelFor(it.key)).filter(Boolean).slice(0, 3).join('、');
 
+    // 每周学习报告：口径同 Web 版 PSHabit.weeklySummary（3–5 条短句），并顺手把本周快照存到本机
+    const now = Date.now();
+    let wk = null;
+    try {
+      wk = weekly.buildWeekly(profile, now);
+    } catch (e) {
+      wk = null;
+    }
+    this.weekly = wk;
+    if (wk) {
+      try {
+        weekly.saveSnapshot(profile, now);
+      } catch (e) { /* 快照写失败不影响页面 */ }
+    }
+    const sub = subscribe.status(now);
+
     this.setData({
       pron: {
         count: pronRep.count,
@@ -71,6 +97,75 @@ Page({
       weakTags,
       sound: profile.sound !== false,
       hasProgress: Object.keys(profile.states).length > 0,
+      weeklyTitle: wk ? `本周学习报告 · ${wk.weekStart} 起` : '本周学习报告',
+      weeklyStats: wk
+        ? `学习 ${wk.activeDays} 天 · 练习 ${wk.attempts} 题 · 新学会 ${wk.learnedCount} 个`
+        : '',
+      weeklyLines: wk ? wk.lines : [],
+      subText: sub.text,
+      subEnabled: sub.enabled,
+      subscribed: sub.subscribed,
+    });
+  },
+
+  /** 只刷新订阅状态（点完订阅按钮后调用） */
+  refreshSub() {
+    const sub = subscribe.status();
+    this.setData({
+      subText: sub.text,
+      subEnabled: sub.enabled,
+      subscribed: sub.subscribed,
+    });
+  },
+
+  /** 📋 复制周报：把本周小结复制到剪贴板，家长可以粘贴发给家人 */
+  copyWeekly() {
+    let wk = this.weekly;
+    if (!wk) {
+      try { wk = weekly.buildWeekly(store.load(), Date.now()); } catch (e) { wk = null; }
+    }
+    const text = weekly.copyText(wk);
+    if (!text) {
+      wx.showToast({ title: '周报还没生成好，稍后再试～', icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: text,
+      success: () => {
+        wx.showToast({ title: '周报已复制，可以粘贴发给家人啦～', icon: 'none' });
+      },
+      fail: () => {
+        wx.showToast({ title: '复制没成功，请再点一次试试', icon: 'none' });
+      },
+    });
+  },
+
+  /** 🔔 订阅每周提醒：按 subscribe.requestWeekly 的 status 给出提示；未配置时弹窗说明怎么开通 */
+  subscribeWeekly() {
+    if (this.subBusy) return;
+    this.subBusy = true;
+    subscribe.requestWeekly().then((res) => {
+      this.subBusy = false;
+      this.refreshSub();
+      const status = res && res.status;
+      if (status === 'accepted') {
+        wx.showToast({ title: '订阅成功！周日晚上见～', icon: 'none' });
+        return;
+      }
+      if (status === 'unconfigured') {
+        wx.showModal({
+          title: '订阅周报还没开通',
+          content: `${res.message}\n\n${subscribe.setupGuide()}`,
+          showCancel: false,
+          confirmText: '知道啦',
+        });
+        return;
+      }
+      if (status === 'rejected') {
+        wx.showToast({ title: '没关系，想订阅时随时再来～', icon: 'none' });
+        return;
+      }
+      wx.showToast({ title: (res && res.message) || '订阅没有成功，请稍后再试～', icon: 'none' });
     });
   },
 

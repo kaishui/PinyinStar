@@ -6,6 +6,7 @@ const rules = require('../../utils/pinyin.js');
 const traceUtil = require('../../utils/trace.js');
 const pronEngine = require('../../utils/pron/pron-engine.js');
 const tutorPlan = require('../../utils/pron/pron-tutor.js');
+const habit = require('../../utils/habit.js');
 
 const SESSION_SIZE = 8;
 const TRACE_PASS = 60;
@@ -534,6 +535,10 @@ Page({
     const q = this.data.question;
     const latency = Date.now() - (this.questionStartAt || Date.now());
     store.record(this.profile, q.itemKey, { correct, tag, latencyMs: latency });
+    // 学习节奏（连胜火焰 / 今日目标 / 周报）：口径与 Web 版 PSHabit 一致，随 store.save 一起落本机
+    try {
+      habit.noteAnswer(this.profile, q.itemKey, correct, Date.now());
+    } catch (e) { /* 节奏记录失败不影响答题流程 */ }
     // 端侧小模型评分挂在题项上：家长报告 / 小星出题据此诊断弱项
     if (extra && extra.pron) {
       const pst = this.profile.states[q.itemKey];

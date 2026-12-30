@@ -276,3 +276,59 @@
 .tutor-card .daily-title { color: #3B5FA8; }
 .tutor-card .daily-tip { color: #6D85B4; }
 .tutor-card .daily-btn { color: #3B5FA8; }
+
+/* ===== 学习节奏：连胜火焰 + 今日目标进度 ===== */
+.streak-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10rpx;
+  padding: 4rpx 18rpx;
+  border-radius: 999rpx;
+  background: #FFF1DC;
+  border: 2rpx solid #FFE0B8;
+  color: #B9762A;
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.streak-num {
+  margin: 0 4rpx;
+  font-size: 27rpx;
+  font-weight: 800;
+  color: #F08A24;
+}
+
+.goal-card {
+  margin-top: 24rpx;
+  padding: 22rpx 28rpx 24rpx;
+  border-radius: 36rpx;
+  background: #FFFFFF;
+  border: 3rpx solid #FFE9EF;
+  box-shadow: 0 8rpx 18rpx rgba(255, 183, 197, 0.18);
+}
+.goal-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #6B4F4F;
+  line-height: 1.5;
+}
+.goal-track {
+  margin-top: 14rpx;
+  height: 18rpx;
+  border-radius: 999rpx;
+  background: #FFEFF3;
+  overflow: hidden;
+}
+.goal-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #FFD3B6, #FFA3B8);
+  transition: width 0.3s ease;
+}
+.goal-done {
+  background: linear-gradient(135deg, #F1ECFA, #E6DCF9);
+  border-color: #E6DAFB;
+}
+.goal-done .goal-text { color: #7A62B8; }
+.goal-done .goal-track { background: #EFE6FB; }
+.goal-done .goal-fill { background: linear-gradient(90deg, #D6C6EE, #A98FD6); }

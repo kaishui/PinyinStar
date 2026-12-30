@@ -60,6 +60,23 @@
     <view>还没有跟读评分记录，去关卡里读一读，小星会给出声调和发音分～</view>
   </view>
 
+  <view class="section-title">📅 每周学习报告</view>
+  <view class="card weekly-card">
+    <view class="weekly-head">
+      <view class="weekly-title">{{weeklyTitle}}</view>
+      <view wx:if="{{weeklyStats}}" class="weekly-stats">{{weeklyStats}}</view>
+    </view>
+    <view class="weekly-lines">
+      <view wx:for="{{weeklyLines}}" wx:key="*this" class="weekly-line">· {{item}}</view>
+    </view>
+    <view class="weekly-actions">
+      <button class="btn btn-soft weekly-btn" bindtap="copyWeekly">📋 复制周报</button>
+      <button class="btn btn-mint weekly-btn" bindtap="subscribeWeekly">🔔 订阅每周提醒</button>
+    </view>
+    <view class="weekly-sub-state {{subscribed ? 'weekly-sub-on' : ''}}">{{subText}}</view>
+    <view class="weekly-note">订阅后，每周日晚上微信会提醒你来看孩子这周学了什么；每条订阅只提醒一次，收到后可以再点一次订阅。</view>
+  </view>
+
   <view class="section-title">⚙️ 设置</view>
   <view class="card setting-card">
     <view class="setting-row">

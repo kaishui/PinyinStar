@@ -1,6 +1,7 @@
 const ds = require('../../utils/dataset.js');
 const store = require('../../utils/store.js');
 const tutorPlan = require('../../utils/pron/pron-tutor.js');
+const habit = require('../../utils/habit.js');
 
 const GREETINGS = [
   '今天也来和拼音小精灵玩吧～',
@@ -20,6 +21,12 @@ Page({
     dailyDone: false,
     dailyTip: '8 道综合小题，检测今天的掌握情况',
     tutorTip: '小星边出题边认识你：读几句就知道哪里要多练啦～',
+    // 学习节奏（与 Web 版 PSHabit 同口径）：没有练习数据时 showHabit=false，整条不显示
+    showHabit: false,
+    streak: 0,
+    goalText: '',
+    goalPct: 0,
+    goalDone: false,
     lessons: [],
     sound: true,
   },
@@ -59,6 +66,31 @@ Page({
     const dailyDone = profile.dailyDate === store.dateKey();
     const dayIndex = new Date().getDate() % GREETINGS.length;
 
+    // 学习节奏：连胜火焰 / 今日目标进度（x/3）。口径来自 utils/habit.js，与 Web 版一致。
+    const now = Date.now();
+    let streak = 0;
+    let todayLearned = 0;
+    let todayCount = 0;
+    try {
+      streak = habit.streak(profile, now);
+      todayLearned = habit.todayLearned(profile, now);
+      todayCount = habit.todayCount(profile, now);
+    } catch (e) {
+      streak = 0;
+      todayLearned = 0;
+      todayCount = 0;
+    }
+    const goal = habit.DAILY_GOAL || 3;
+    // 没有任何练习数据（没连胜、今天也没练过）时整条不显示；有连胜或今天练过才出现
+    const showHabit = streak > 0 || todayCount > 0;
+    const goalDone = showHabit && todayLearned >= goal;
+    const goalPct = showHabit ? Math.min(100, Math.round((todayLearned / goal) * 100)) : 0;
+    const goalText = !showHabit
+      ? ''
+      : (goalDone
+        ? '今日目标已完成 ✓'
+        : `今日目标：学会 ${goal} 个新拼音（${todayLearned}/${goal}）`);
+
     this.setData({
       lessons,
       totalStars: report.stars,
@@ -70,6 +102,11 @@ Page({
       tutorTip: tutorPlan.summary(profile),
       greeting: GREETINGS[dayIndex],
       sound: profile.sound !== false,
+      showHabit,
+      streak,
+      goalText,
+      goalPct,
+      goalDone,
     });
   },
 
