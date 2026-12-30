@@ -9,5 +9,16 @@
       "pronAvg": 83,
       "childName": "宝贝"
     }
+  },
+  {
+    "openid": "oYYYYYYYYYYYYYYYYYYYYYYYY",
+    "weekly": {
+      "weekStart": "2026-12-28",
+      "activeDays": 6,
+      "attempts": 105,
+      "learnedCount": 12,
+      "pronAvg": 91,
+      "childName": "小葡萄"
+    }
   }
 ]
