@@ -24,6 +24,10 @@
   <!-- 答题区 -->
   <view wx:if="{{!finished && question}}" class="stage">
     <view class="card question-card">
+      <view wx:if="{{question.genWhy}}" class="gen-badge">
+        <text class="gen-tag">🤖 小星出题</text>
+        <text class="gen-why">{{question.genWhy}}</text>
+      </view>
       <view class="prompt">{{question.prompt}}</view>
 
       <!-- 点读卡 -->
@@ -72,7 +76,7 @@
         </view>
       </block>
 
-      <!-- 跟读 -->
+      <!-- 跟读：松开即自动评分（端侧小模型） -->
       <block wx:if="{{question.type === 'FOLLOW_READ'}}">
         <view class="big-card" bindtap="onDemo">
           <view class="big-pinyin">{{question.main}}</view>
@@ -88,15 +92,72 @@
             bindtouchcancel="onRecordEnd"
           >
             <view class="mic-icon">🎤</view>
-            <view class="mic-text">{{recording ? '正在听你读…' : (recorded ? '录好啦～' : '按住说话')}}</view>
+            <view class="mic-text">{{recording ? '正在听你读…' : (pronStatus === 'analyzing' ? '小星在听…' : (recorded ? '录好啦～' : '按住说话'))}}</view>
           </view>
           <view wx:if="{{recordTip}}" class="record-tip">{{recordTip}}</view>
 
-          <view wx:if="{{recorded || recordBlocked}}" class="record-actions">
-            <button wx:if="{{recorded}}" class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
-            <button wx:if="{{recorded}}" class="btn btn-soft mini-btn" bindtap="onRetryRecord">再读一次</button>
-            <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 读对啦</button>
-          </view>
+          <block wx:if="{{!answered}}">
+            <view wx:if="{{pronStatus === 'analyzing'}}" class="pron-analyzing">🤖 小星正在听你读，马上出分…</view>
+
+            <block wx:elif="{{pronStatus === 'done' && pronView}}">
+              <!-- 低置信：太轻 / 太吵 / 太短 -->
+              <view wx:if="{{pronView.needReview}}" class="pron-card pron-low">
+                <view class="pron-low-title">🤔 小星没太听清</view>
+                <view class="pron-low-sub">靠近话筒、大声一点再读一遍吧～</view>
+                <view class="pron-actions">
+                  <button wx:if="{{recordPath}}" class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+                  <button class="btn btn-soft mini-btn" bindtap="onRetryRecord">🔁 再读一次</button>
+                  <button wx:if="{{pronView.canSelf}}" class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 我读对啦</button>
+                </view>
+              </view>
+
+              <!-- 未通过评分卡 -->
+              <view wx:else class="pron-card pron-fail">
+                <view class="pron-head">
+                  <view class="pron-score {{pronView.scoreCls}}">{{pronView.score}}<text class="pron-score-unit">分</text></view>
+                  <view class="pron-head-main">
+                    <view class="pron-head-title">🌷 再练一次会更好</view>
+                    <view class="pron-head-sub">小星听读评分 · 端侧小模型</view>
+                  </view>
+                </view>
+                <view class="pron-bars">
+                  <view class="pron-bar-row">
+                    <text class="pron-bar-label">声调</text>
+                    <view class="pron-bar-track"><view class="pron-bar-fill {{pronView.toneCls}}" style="width: {{pronView.toneW}}%"></view></view>
+                    <text class="pron-bar-num">{{pronView.toneScore}}</text>
+                  </view>
+                  <view class="pron-bar-row">
+                    <text class="pron-bar-label">发音</text>
+                    <view class="pron-bar-track"><view class="pron-bar-fill {{pronView.phoneCls}}" style="width: {{pronView.phoneW}}%"></view></view>
+                    <text class="pron-bar-num">{{pronView.phoneScore}}</text>
+                  </view>
+                </view>
+                <view class="pron-tip">{{pronView.tipText}}</view>
+                <view class="pron-actions">
+                  <button wx:if="{{recordPath}}" class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+                  <button class="btn btn-mint mini-btn" bindtap="onRetryRecord">🔁 再读一次</button>
+                  <button class="btn btn-soft mini-btn" bindtap="onSkipFollow">先过这题 →</button>
+                </view>
+              </view>
+            </block>
+
+            <!-- 评分失败（录音读不出 / 模板缺失）：降级为自评 -->
+            <view wx:elif="{{pronStatus === 'error'}}" class="record-actions">
+              <button wx:if="{{recordPath}}" class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+              <button class="btn btn-soft mini-btn" bindtap="onRetryRecord">🔁 再读一次</button>
+              <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 我读对啦</button>
+            </view>
+
+            <view wx:elif="{{recorded && !pronStatus}}" class="record-actions">
+              <button class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+              <button class="btn btn-soft mini-btn" bindtap="onRetryRecord">🔁 再读一次</button>
+              <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 我读对啦</button>
+            </view>
+
+            <view wx:elif="{{recordBlocked}}" class="record-actions">
+              <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 读对啦</button>
+            </view>
+          </block>
         </view>
       </block>
 
@@ -128,6 +189,10 @@
       <view class="fb-title">{{feedback.ok ? '🎉 ' : '🌷 '}}{{feedback.title}}</view>
       <view wx:if="{{feedback.stars}}" class="fb-stars">
         <text wx:for="{{feedback.stars}}" wx:for-item="s" wx:key="key" class="fb-star {{s.on ? 'on' : ''}}">★</text>
+      </view>
+      <view wx:if="{{feedback.pron}}" class="fb-pron">
+        <text class="fb-pron-score">小星评分 {{feedback.pron.score}} 分</text>
+        <text class="fb-pron-sub">声调 {{feedback.pron.toneScore}} · 发音 {{feedback.pron.phoneScore}}</text>
       </view>
       <view wx:if="{{feedback.showAnswer}}" class="fb-answer">正确答案：{{feedback.showAnswer}}</view>
       <view wx:if="{{feedback.tip}}" class="fb-tip">{{feedback.tip}}</view>

@@ -129,6 +129,7 @@ function totalStars(profile) {
  * 家长中心学习报告：
  * - masteryPct：已练题项的平均掌握度（0..100）
  * - weakTags：错因标签聚合，按次数倒序
+ * - pron：端侧小模型跟读评分汇总（均分、声调/发音均分、可以多练的题项）
  */
 function buildReport(profile) {
   const keys = Object.keys(profile.states);
@@ -136,6 +137,11 @@ function buildReport(profile) {
   let practiced = 0;
   const tagCount = {};
   const tagItems = {};
+  let pronCount = 0;
+  let pronScore = 0;
+  let pronTone = 0;
+  let pronPhone = 0;
+  const pronItems = [];
   keys.forEach((k) => {
     const s = profile.states[k];
     if (s.attempts > 0) {
@@ -147,7 +153,18 @@ function buildReport(profile) {
         if (tagItems[t].length < 3) tagItems[t].push(k);
       });
     }
+    // 跟读评分（端侧小模型给出，挂在每个题项的最近一次评分上）
+    if (s.pron && typeof s.pron.score === 'number') {
+      pronCount += 1;
+      pronScore += s.pron.score;
+      pronTone += s.pron.tone || 0;
+      pronPhone += s.pron.phone || 0;
+      pronItems.push({ key: k, score: s.pron.score, tone: s.pron.tone || 0, phone: s.pron.phone || 0, at: s.pron.at || 0 });
+    }
   });
+  pronItems.sort((a, b) => a.score - b.score);
+  // 「可以多练」只列出确实需要练的：综合分偏低，或声调/发音单项偏弱
+  const pronWeak = pronItems.filter((x) => x.score < 80 || x.tone < 75 || x.phone < 75);
   const weakTags = Object.keys(tagCount)
     .map((t) => ({ tag: t, count: tagCount[t], items: tagItems[t] || [] }))
     .sort((a, b) => b.count - a.count);
@@ -157,6 +174,13 @@ function buildReport(profile) {
     totalAttempts: profile.totalAttempts || 0,
     stars: totalStars(profile),
     weakTags,
+    pron: {
+      count: pronCount,
+      avgScore: pronCount ? Math.round(pronScore / pronCount) : 0,
+      avgTone: pronCount ? Math.round(pronTone / pronCount) : 0,
+      avgPhone: pronCount ? Math.round(pronPhone / pronCount) : 0,
+      weakest: pronWeak.slice(0, 3),
+    },
   };
 }
 

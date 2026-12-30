@@ -152,3 +152,37 @@
   color: #C2B0B0;
   line-height: 1.6;
 }
+
+/* 家长报告 · 跟读发音评分 */
+.pron-report-card {
+  margin-top: 18rpx;
+  padding: 28rpx;
+  background: linear-gradient(165deg, #F6FBF9 0%, #FFFFFF 72%);
+  border-color: #DCF0E6;
+}
+.pron-report-head { display: flex; align-items: center; }
+.pron-report-score {
+  flex: 0 0 auto;
+  padding: 10rpx 18rpx 12rpx;
+  border-radius: 30rpx;
+  background: #E7F8F0;
+  color: #2F9E76;
+  font-size: 56rpx;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.pron-report-unit { font-size: 26rpx; font-weight: 700; margin-left: 4rpx; }
+.pron-report-main { flex: 1; min-width: 0; margin-left: 22rpx; }
+.pron-report-title { font-size: 28rpx; font-weight: 800; color: #6B4F4F; line-height: 1.4; }
+.pron-report-sub { margin-top: 6rpx; font-size: 23rpx; color: #8A9A92; }
+.pron-report-weak {
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 24rpx;
+  background: #FFFBF2;
+  border: 2rpx solid #F7EBD2;
+  font-size: 25rpx;
+  color: #8A6F3E;
+  line-height: 1.6;
+}
+.pron-report-note { margin-top: 18rpx; font-size: 21rpx; color: #B0A2A2; line-height: 1.5; }

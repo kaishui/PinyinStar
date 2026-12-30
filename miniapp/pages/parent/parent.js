@@ -20,6 +20,7 @@ Page({
     maxStars: 24,
     avgLatency: '—',
     weakTags: [],
+    pron: { count: 0, avgScore: 0, avgTone: 0, avgPhone: 0, weakText: '' },
     sound: true,
     hasProgress: false,
   },
@@ -49,7 +50,17 @@ Page({
       sample: (w.items || []).map((id) => this.labelFor(id)).filter(Boolean).slice(0, 3).join('、'),
     }));
 
+    const pronRep = report.pron || { count: 0, avgScore: 0, avgTone: 0, avgPhone: 0, weakest: [] };
+    const pronWeakText = (pronRep.weakest || []).map((it) => this.labelFor(it.key)).filter(Boolean).slice(0, 3).join('、');
+
     this.setData({
+      pron: {
+        count: pronRep.count,
+        avgScore: pronRep.avgScore,
+        avgTone: pronRep.avgTone,
+        avgPhone: pronRep.avgPhone,
+        weakText: pronWeakText,
+      },
       masteredPct: report.masteryPct,
       practiced: report.practiced,
       itemTotal: ds.raw.lessonItems.length,
@@ -114,7 +125,7 @@ Page({
   aboutApp() {
     wx.showModal({
       title: '关于拼音星球',
-      content: '给 5–7 岁小朋友的学拼音认字互动小程序。无需注册、无广告，全部学习记录只存在本机，不会上传。示范音为本机合成的离线语音。',
+      content: '给 5–7 岁小朋友的学拼音认字互动小程序。无需注册、无广告，全部学习记录只存在本机，不会上传。示范音为本机合成的离线语音。跟读由端侧小模型（多声部模板比对 + 说话人无关声调分类器 + 约 2200 参数的小网络）在本机评分；「小星出题」会按最近最弱的声调和题项自动组卷。',
       showCancel: false,
       confirmText: '知道啦',
     });

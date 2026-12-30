@@ -52,6 +52,15 @@
     <view class="daily-btn">{{dailyDone ? '已完成' : '开始'}}</view>
   </view>
 
+  <!-- 小星出题（端侧自适应出题） -->
+  <view class="daily tutor-card" bindtap="startTutor">
+    <view class="daily-left">
+      <view class="daily-title">🤖 小星出题</view>
+      <view class="daily-tip">{{tutorTip}}</view>
+    </view>
+    <view class="daily-btn">出题</view>
+  </view>
+
   <!-- 关卡地图 -->
   <view class="section-title">
     <text class="section-icon">🎀</text>

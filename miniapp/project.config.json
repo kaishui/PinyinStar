@@ -1,5 +1,5 @@
 {
-  "description": "拼音星球 PinyinStar 微信小程序版（静态离线 · 本地存储）",
+  "description": "拼音星球 PinyinStar 微信小程序版（静态离线 · 本地存储 · 端侧跟读评分 + 小星出题）",
   "packOptions": {
     "ignore": [
       {

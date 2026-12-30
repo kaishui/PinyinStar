@@ -2,6 +2,7 @@
 
 const ds = require('./dataset.js');
 const store = require('./store.js');
+const wav = require('./pron/wav.js');
 
 let innerCtx = null;
 let recorder = null;
@@ -84,7 +85,7 @@ function getRecorder() {
   return recorder;
 }
 
-/** 开始录音（16k 单声道 mp3），结束或出错时回调。 */
+/** 开始录音（16k 单声道 wav，端侧评分需要原始 PCM），结束或出错时回调。 */
 function startRecord(options, onStop) {
   const opts = options || {};
   recorderStopHandler = onStop;
@@ -94,14 +95,50 @@ function startRecord(options, onStop) {
       duration: opts.duration || 8000,
       sampleRate: 16000,
       numberOfChannels: 1,
-      encodeBitRate: 48000,
-      format: 'mp3',
+      format: 'wav',
     });
   } catch (e) {
     // 隐私接口未声明 / 基础库不支持时不让页面崩溃
     const h = recorderStopHandler;
     recorderStopHandler = null;
     if (h) h({ error: (e && e.message) || true });
+  }
+}
+
+/**
+ * 读取录音文件并解码成 WAV PCM，回调 cb(err, { pcm: Float32Array, sampleRate, durationMs })。
+ * 解码失败（非 WAV / 文件读不到）时 cb(err)，页面据此降级为「听示范 + 自评」。
+ */
+function readRecordPcm(filePath, cb) {
+  let done = false;
+  function finish(err, data) {
+    if (done) return;
+    done = true;
+    cb(err, data);
+  }
+  if (!filePath) {
+    finish({ error: 'no_file' });
+    return;
+  }
+  try {
+    wx.getFileSystemManager().readFile({
+      filePath: filePath,
+      success: (res) => {
+        try {
+          const decoded = wav.decodeWav(res.data);
+          if (!decoded) {
+            finish({ error: 'decode' });
+            return;
+          }
+          finish(null, decoded);
+        } catch (e) {
+          finish({ error: 'decode' });
+        }
+      },
+      fail: () => finish({ error: 'read' }),
+    });
+  } catch (e) {
+    finish({ error: 'read' });
   }
 }
 
@@ -131,5 +168,6 @@ module.exports = {
   stop,
   startRecord,
   stopRecord,
+  readRecordPcm,
   destroy,
 };

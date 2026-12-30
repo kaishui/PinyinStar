@@ -44,6 +44,22 @@
     <view wx:else>还没有练习记录，去闯关地图开始第一关吧～</view>
   </view>
 
+  <view class="section-title">🎤 跟读发音评分</view>
+  <view wx:if="{{pron.count}}" class="card pron-report-card">
+    <view class="pron-report-head">
+      <view class="pron-report-score">{{pron.avgScore}}<text class="pron-report-unit">分</text></view>
+      <view class="pron-report-main">
+        <view class="pron-report-title">跟读平均分 · 共 {{pron.count}} 个题项</view>
+        <view class="pron-report-sub">声调均分 {{pron.avgTone}} · 发音均分 {{pron.avgPhone}}</view>
+      </view>
+    </view>
+    <view wx:if="{{pron.weakText}}" class="pron-report-weak">可以多练：{{pron.weakText}}</view>
+    <view class="pron-report-note">由端侧小模型在本机评分，录音不上传</view>
+  </view>
+  <view wx:else class="card empty-card">
+    <view>还没有跟读评分记录，去关卡里读一读，小星会给出声调和发音分～</view>
+  </view>
+
   <view class="section-title">⚙️ 设置</view>
   <view class="card setting-card">
     <view class="setting-row">

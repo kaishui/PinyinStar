@@ -267,3 +267,12 @@
   color: #BDAEAE;
   margin-top: 20rpx;
 }
+
+/* 小星出题卡片 */
+.tutor-card {
+  background: linear-gradient(135deg, #EEF3FF, #E2ECFF);
+  box-shadow: 0 12rpx 24rpx rgba(160, 190, 245, 0.36);
+}
+.tutor-card .daily-title { color: #3B5FA8; }
+.tutor-card .daily-tip { color: #6D85B4; }
+.tutor-card .daily-btn { color: #3B5FA8; }

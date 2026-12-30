@@ -4,6 +4,8 @@ const store = require('../../utils/store.js');
 const audio = require('../../utils/audio.js');
 const rules = require('../../utils/pinyin.js');
 const traceUtil = require('../../utils/trace.js');
+const pronEngine = require('../../utils/pron/pron-engine.js');
+const tutorPlan = require('../../utils/pron/pron-tutor.js');
 
 const SESSION_SIZE = 8;
 const TRACE_PASS = 60;
@@ -18,6 +20,59 @@ const TAG_BY_TYPE = {
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
+}
+
+/** 端侧评分提示文案（与 Web 版一致）。 */
+function pronTipText(key) {
+  switch (key) {
+    case 'tone': return '声调和示范不太一样哦，再听一遍示范，注意声音的高低变化～';
+    case 'phone': return '发音和示范有点不一样，再听一遍，注意嘴巴的形状～';
+    case 'tone-soft': return '读对啦！声调再像一点就更棒了～';
+    case 'phone-soft': return '读对啦！发音再清楚一点就更棒了～';
+    case 'again': return '小星没太听清，靠近话筒、大声一点再读一遍吧～';
+    default: return '读得真好，和示范音很像～';
+  }
+}
+
+/** 把模型 verdict 转成评分卡渲染数据（WXML 不支持函数调用，宽度/配色都在这里算好）。 */
+function pronViewOf(res, tries) {
+  const tone = res.toneScore || 0;
+  const phone = res.phoneScore || 0;
+  const score = res.score || 0;
+  return {
+    score,
+    toneScore: tone,
+    phoneScore: phone,
+    toneW: Math.max(6, Math.min(100, tone)),
+    phoneW: Math.max(6, Math.min(100, phone)),
+    scoreCls: score >= 75 ? 'high' : (score >= 60 ? 'mid' : 'low'),
+    toneCls: tone >= 80 ? 'good' : (tone >= 60 ? 'mid' : 'low'),
+    phoneCls: phone >= 80 ? 'good' : (phone >= 60 ? 'mid' : 'low'),
+    pass: !!res.pass,
+    needReview: !!res.needReview,
+    tag: res.tag || '',
+    tipKey: res.tipKey || '',
+    stars: res.stars || 1,
+    tipText: pronTipText(res.tipKey),
+    canSelf: (tries || 0) >= 2,
+  };
+}
+
+/** 跟读题的目标声调与音节数（词语按拼音个数计）。 */
+function followMeta(q) {
+  const syl = ds.syllableById[q.itemKey];
+  if (syl) return { expectedTone: syl.tone, syllables: 1 };
+  const w = ds.wordById[q.itemKey];
+  let n = 2;
+  if (w) {
+    try {
+      const list = JSON.parse(w.pinyinJson || '[]');
+      if (list && list.length) n = list.length;
+    } catch (e) {
+      // ignore
+    }
+  }
+  return { expectedTone: null, syllables: n };
 }
 
 /** 从与目标同类型/同组的音素里抽取干扰项。 */
@@ -71,6 +126,10 @@ Page({
     recordBlocked: false,
     recordPath: '',
     recordTip: '',
+    answered: false,
+    pronStatus: '',      // '' | 'analyzing' | 'done' | 'error'
+    pronView: null,      // 端侧小模型评分卡（未通过/没听清时展示）
+    pronTries: 0,        // 本题已读次数（用于低置信多次后允许自评）
     // 描红
     traceScore: null,
     traceStrokeCount: 0,
@@ -80,8 +139,8 @@ Page({
 
   onLoad(options) {
     const opts = options || {};
-    this.mode = opts.mode === 'daily' ? 'daily' : 'lesson';
-    this.lessonId = opts.lessonId || ds.raw.lessons[0].id;
+    this.mode = opts.mode === 'daily' ? 'daily' : (opts.mode === 'tutor' ? 'tutor' : 'lesson');
+    this.lessonId = this.mode === 'tutor' ? null : (opts.lessonId || ds.raw.lessons[0].id);
     this.profile = store.load();
     this.sessionCorrect = 0;
     this.sessionDone = 0;
@@ -89,10 +148,15 @@ Page({
     this.questionStartAt = 0;
     this.traceStrokes = [];
     this.currentStroke = null;
+    this.pronTries = 0;
+    this.recordSeq = 0;
     this.plan = this.buildPlan();
 
-    const lesson = ds.lessonById[this.lessonId];
-    const title = this.mode === 'daily' ? '每日挑战' : (lesson ? lesson.title : '拼音练习');
+    const lesson = this.lessonId ? ds.lessonById[this.lessonId] : null;
+    let title = '拼音练习';
+    if (this.mode === 'daily') title = '每日挑战';
+    else if (this.mode === 'tutor') title = '小星出题';
+    else if (lesson) title = lesson.title;
     if (title) wx.setNavigationBarTitle({ title });
 
     this.setData({
@@ -120,7 +184,18 @@ Page({
 
   // ===== 组卷（自适应） =====
   buildPlan() {
-    const pool = (this.mode === 'daily'
+    // 小星出题：端侧小模型读本机档案 → 诊断最弱声调/薄弱题项 → 生成专属 8 题（每题带理由）
+    if (this.mode === 'tutor') {
+      try {
+        const plan = tutorPlan.plan(ds.raw.lessonItems, this.profile, { size: SESSION_SIZE });
+        if (plan && plan.length) {
+          return plan.map((it, i) => Object.assign({}, it, { order: i + 1 }));
+        }
+      } catch (e) {
+        // 出题失败时退回每日挑战式抽题，不阻塞练习
+      }
+    }
+    const pool = (this.mode === 'daily' || this.mode === 'tutor'
       ? ds.raw.lessonItems.slice()
       : ds.itemsOfLesson(this.lessonId).slice());
 
@@ -178,8 +253,14 @@ Page({
     this.questionTemplate = q.template || [];
     delete q.answerKey;
     delete q.template;
+    if (item && item.gen && item.gen.why) {
+      q.genWhy = item.gen.why;
+      q.genFocus = item.gen.focus || '';
+    }
 
     this.answered = false;
+    this.pronTries = 0;
+    this.recordSeq = 0;
     this.questionStartAt = Date.now();
     this.traceStrokes = [];
     this.currentStroke = null;
@@ -198,6 +279,10 @@ Page({
       recordBlocked: false,
       recordPath: '',
       recordTip: '',
+      answered: false,
+      pronStatus: '',
+      pronView: null,
+      pronTries: 0,
       traceScore: null,
       traceStrokeCount: 0,
       traceReady: false,
@@ -449,11 +534,24 @@ Page({
     const q = this.data.question;
     const latency = Date.now() - (this.questionStartAt || Date.now());
     store.record(this.profile, q.itemKey, { correct, tag, latencyMs: latency });
+    // 端侧小模型评分挂在题项上：家长报告 / 小星出题据此诊断弱项
+    if (extra && extra.pron) {
+      const pst = this.profile.states[q.itemKey];
+      if (pst) {
+        pst.pron = {
+          score: extra.pron.score,
+          tone: extra.pron.toneScore,
+          phone: extra.pron.phoneScore,
+          at: Date.now(),
+        };
+      }
+    }
+    store.save(this.profile);
     this.sessionDone += 1;
     if (correct) this.sessionCorrect += 1;
 
     const fb = this.buildFeedback(correct, tag, extra || {});
-    const patch = { feedback: fb };
+    const patch = { feedback: fb, answered: true };
     if (extra && extra.selectedKey !== undefined) patch.selectedKey = extra.selectedKey;
     if (extra && extra.traceScore !== undefined) patch.traceScore = extra.traceScore;
     this.setData(patch);
@@ -471,6 +569,12 @@ Page({
       }
       if (q.type === 'READ_CARD') tip = '再点一次卡片多听几遍，读得更标准～';
       if (q.type === 'FOLLOW_READ') tip = '多听几遍示范音，越读越标准～';
+      let okPron = null;
+      if (q.type === 'FOLLOW_READ' && extra.pron) {
+        okPron = extra.pron;
+        stars = Math.max(1, Math.min(3, okPron.stars || 1));
+        tip = pronTipText(okPron.tipKey);
+      }
       return {
         ok: true,
         title: praises[Math.floor(Math.random() * praises.length)],
@@ -478,6 +582,7 @@ Page({
         stars: [1, 2, 3].map((n) => ({ on: n <= stars, key: n })),
         canReplay: !!q.audioKey,
         showAnswer: '',
+        pron: okPron ? { score: okPron.score, toneScore: okPron.toneScore, phoneScore: okPron.phoneScore } : null,
       };
     }
     const tips = {
@@ -492,13 +597,20 @@ Page({
       const right = q.options.find((o) => o.key === this.answerKey);
       if (right) answerText = right.label;
     }
+    let wrongTip = tips[tag] || '再听一遍示范音试试看。';
+    let wrongPron = null;
+    if (q.type === 'FOLLOW_READ' && extra.pron) {
+      wrongPron = extra.pron;
+      wrongTip = pronTipText(extra.pron.tipKey);
+    }
     return {
       ok: false,
       title: '差一点点，没关系～',
-      tip: tips[tag] || '再听一遍示范音试试看。',
+      tip: wrongTip,
       stars: null,
       canReplay: !!q.audioKey,
       showAnswer: answerText,
+      pron: wrongPron ? { score: wrongPron.score, toneScore: wrongPron.toneScore, phoneScore: wrongPron.phoneScore } : null,
     };
   },
 
@@ -514,8 +626,8 @@ Page({
     const stars = store.commitSession(this.profile, {
       correct: this.sessionCorrect,
       total: this.sessionDone,
-      mode: this.mode,
-      lessonId: this.lessonId,
+      mode: this.mode === 'daily' ? 'daily' : 'lesson',
+      lessonId: this.mode === 'lesson' ? this.lessonId : null,
     });
     store.save(this.profile);
 
@@ -529,7 +641,7 @@ Page({
       finished: true,
       progressPct: 100,
       summary: {
-        title: this.mode === 'daily' ? '每日挑战完成！' : (stars >= 1 ? '闯关成功！' : '继续加油！'),
+        title: this.mode === 'tutor' ? '小星出的题做完啦！' : (this.mode === 'daily' ? '每日挑战完成！' : (stars >= 1 ? '闯关成功！' : '继续加油！')),
         correct: this.sessionCorrect,
         total: this.sessionDone,
         stars,
@@ -544,6 +656,8 @@ Page({
     this.sessionCorrect = 0;
     this.sessionDone = 0;
     this.answered = false;
+    this.pronTries = 0;
+    this.recordSeq = 0;
     this.plan = this.buildPlan();
     this.setData({
       finished: false,
@@ -551,6 +665,10 @@ Page({
       qTotal: this.plan.length,
       qIndex: 0,
       progressPct: 0,
+      pronStatus: '',
+      pronView: null,
+      pronTries: 0,
+      answered: false,
     });
     this.gotoQuestion(0);
   },
@@ -562,7 +680,7 @@ Page({
     });
   },
 
-  // ===== 跟读录音 =====
+  // ===== 跟读录音与端侧评分 =====
   onDemo() {
     audio.play(this.data.question.audioKey);
   },
@@ -582,8 +700,17 @@ Page({
 
   beginRecord() {
     audio.stop();
-    this.setData({ recording: true, recordTip: '正在听你读哦，读完松开～' });
+    const qAt = this.data.question;
+    if (!qAt) return;
+    const seq = ++this.recordSeq;
+    this.setData({
+      recording: true,
+      recordTip: '正在听你读哦，读完松开～',
+      pronStatus: '',
+      pronView: null,
+    });
     audio.startRecord({ duration: 8000 }, (res) => {
+      if (seq !== this.recordSeq || this.answered) return;
       if (res && res.error) {
         this.recordUnavailable();
         return;
@@ -594,18 +721,81 @@ Page({
           recording: false,
           recorded: false,
           recordPath: '',
+          pronStatus: '',
+          pronView: null,
           recordTip: '声音太小啦，靠近话筒再大声读一遍吧～',
         });
         return;
       }
+      const tries = (this.pronTries || 0) + 1;
+      this.pronTries = tries;
       this.setData({
         recording: false,
         recorded: true,
         recordPath: res.tempFilePath || '',
-        recordTip: '录好啦！听听自己读的，再给自己打个分吧～',
+        pronTries: tries,
+        pronStatus: 'analyzing',
+        pronView: null,
+        recordTip: '',
       });
-      if (res.tempFilePath) audio.playFile(res.tempFilePath);
+      // 读完直接出结果：解码 WAV → 端侧小模型评分
+      audio.readRecordPcm(res.tempFilePath, (err, pcmData) => {
+        if (seq !== this.recordSeq || this.answered) return;
+        if (err || !pcmData) {
+          this.setData({
+            pronStatus: 'error',
+            pronView: null,
+            recordTip: '这台设备没能读出录音，可以点「再读一次」，或听完示范点「我读对啦」～',
+          });
+          return;
+        }
+        this.scoreRecording(qAt, pcmData, seq);
+      });
     });
+  },
+
+  /** 让「小星正在听…」先渲染出来，再同步跑端侧评分（几十毫秒）。 */
+  scoreRecording(qAt, pcmData, seq) {
+    const meta = followMeta(qAt);
+    setTimeout(() => {
+      if (seq !== this.recordSeq || this.answered) return;
+      let verdict = null;
+      try {
+        verdict = pronEngine.analyze({
+          audioKey: qAt.audioKey,
+          expectedTone: meta.expectedTone,
+          syllables: meta.syllables,
+          pcm: pcmData.pcm,
+          sampleRate: pcmData.sampleRate,
+        });
+      } catch (e) {
+        verdict = { ok: false, reason: 'bad_audio' };
+      }
+      this.applyVerdict(qAt, verdict, seq);
+    }, 40);
+  },
+
+  applyVerdict(qAt, result, seq) {
+    if (seq !== this.recordSeq || this.answered) return;
+    const cur = this.data.question;
+    if (!cur || cur.itemKey !== qAt.itemKey) return;
+    if (!result || !result.ok) {
+      const tip = result && result.reason === 'ref_unavailable'
+        ? '示范音没加载出来，可以点「再读一次」或听完示范点「我读对啦」～'
+        : '小星没听清这次录音，再读一次试试吧～';
+      this.setData({ pronStatus: 'error', pronView: null, recordTip: tip });
+      return;
+    }
+    if (result.needReview) {
+      this.setData({ pronStatus: 'done', pronView: pronViewOf(result, this.pronTries), recordTip: '' });
+      return;
+    }
+    if (result.pass) {
+      // 通过：直接出反馈卡（含小星评分与星级）
+      this.recordAnswer(true, null, { pron: result });
+      return;
+    }
+    this.setData({ pronStatus: 'done', pronView: pronViewOf(result, this.pronTries), recordTip: '' });
   },
 
   onRecordEnd() {
@@ -614,18 +804,40 @@ Page({
 
   onReplayRecord() {
     if (this.data.recordPath) audio.playFile(this.data.recordPath);
+    else wx.showToast({ title: '还没录到声音，再读一次吧～', icon: 'none' });
   },
 
   onRetryRecord() {
     if (this.answered) return;
     audio.stop();
-    this.setData({ recorded: false, recordPath: '', recordTip: '' });
+    this.recordSeq += 1;
+    this.setData({ recorded: false, recordPath: '', recordTip: '', pronStatus: '', pronView: null });
+  },
+
+  /** 未通过评分卡上的「先过这题」：记为未通过并记录错因（TONE / PRON）。 */
+  onSkipFollow() {
+    if (this.answered) return;
+    const pv = this.data.pronView;
+    if (!pv || pv.pass || pv.needReview) return;
+    this.recordAnswer(false, pv.tag || 'PRON', { pron: pv });
   },
 
   onSelfPass() {
     if (this.answered) return;
+    const pv = this.data.pronView;
+    const lowRetry = pv && pv.needReview && (this.pronTries || 0) >= 2;
     if (!this.data.recorded && !this.data.recordBlocked) {
       wx.showToast({ title: '先按住小话筒读一读哦', icon: 'none' });
+      return;
+    }
+    const scored = this.data.recorded && !this.data.recordBlocked && !lowRetry;
+    if (scored && this.data.pronStatus === 'error') {
+      // 评分失败（解码/模型不可用）允许自评
+      this.recordAnswer(true, null, {});
+      return;
+    }
+    if (scored && this.data.pronStatus !== '') {
+      wx.showToast({ title: '先听小星的评分，再按提示读一次吧～', icon: 'none' });
       return;
     }
     this.recordAnswer(true, null, {});
@@ -638,6 +850,8 @@ Page({
       recorded: false,
       recordBlocked: true,
       recordPath: '',
+      pronStatus: '',
+      pronView: null,
       recordTip: '这台设备暂时录不了音，听完示范后点「我读对啦」也可以继续～',
     });
   },

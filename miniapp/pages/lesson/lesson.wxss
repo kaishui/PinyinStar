@@ -407,3 +407,128 @@
   margin: 12rpx 0 8rpx;
   line-height: 1.6;
 }
+
+/* ===== 小星出题（端侧自适应出题） ===== */
+.gen-badge {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 18rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #EEF3FF, #F6F9FF);
+  border: 3rpx solid #D9E4FF;
+}
+.gen-tag {
+  flex: 0 0 auto;
+  margin-right: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  color: #3B5FA8;
+  font-size: 20rpx;
+  font-weight: 800;
+  box-shadow: 0 4rpx 8rpx rgba(59, 95, 168, 0.12);
+}
+.gen-why {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #5C74A6;
+  padding-top: 2rpx;
+}
+
+/* ===== 端侧跟读评分卡 ===== */
+.pron-analyzing {
+  margin-top: 22rpx;
+  padding: 22rpx 0;
+  border-radius: 32rpx;
+  background: #F4F8FF;
+  color: #4A6FB5;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.pron-card {
+  margin-top: 24rpx;
+  padding: 26rpx 24rpx 28rpx;
+  border-radius: 38rpx;
+  text-align: left;
+  border: 4rpx solid #FFFFFF;
+  box-shadow: 0 10rpx 22rpx rgba(255, 183, 197, 0.22);
+}
+.pron-fail {
+  background: linear-gradient(165deg, #FFF6F1 0%, #FFFDFB 70%);
+  border-color: #FFD9C2;
+}
+.pron-low {
+  background: #FBF7F8;
+  border-color: #F0E6EA;
+  text-align: center;
+}
+.pron-low-title { font-size: 32rpx; font-weight: 800; color: #6B4F4F; }
+.pron-low-sub { margin-top: 8rpx; font-size: 25rpx; color: #8A7A7A; line-height: 1.6; }
+.pron-head { display: flex; align-items: center; }
+.pron-score {
+  flex: 0 0 auto;
+  min-width: 124rpx;
+  padding: 10rpx 18rpx 12rpx;
+  border-radius: 30rpx;
+  font-size: 60rpx;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pron-score.high { background: #E7F8F0; color: #2F9E76; }
+.pron-score.mid { background: #FFF4DC; color: #D9972B; }
+.pron-score.low { background: #FFEDE6; color: #E0755A; }
+.pron-score-unit { font-size: 24rpx; font-weight: 700; margin-left: 4rpx; }
+.pron-head-main { flex: 1; min-width: 0; margin-left: 20rpx; }
+.pron-head-title { font-size: 32rpx; font-weight: 800; color: #6B4F4F; line-height: 1.3; }
+.pron-head-sub { margin-top: 6rpx; font-size: 22rpx; color: #B09A9A; }
+.pron-bars { margin-top: 24rpx; }
+.pron-bar-row { display: flex; align-items: center; margin-top: 16rpx; }
+.pron-bar-row:first-child { margin-top: 0; }
+.pron-bar-label { flex: 0 0 72rpx; font-size: 26rpx; font-weight: 700; color: #7A6262; }
+.pron-bar-track { flex: 1; height: 24rpx; border-radius: 12rpx; background: #F5ECEC; overflow: hidden; }
+.pron-bar-fill { height: 100%; border-radius: 12rpx; }
+.pron-bar-fill.good { background: linear-gradient(90deg, #A8E6CF 0%, #6FD0A8 100%); }
+.pron-bar-fill.mid { background: linear-gradient(90deg, #FFE1A8 0%, #FFC56B 100%); }
+.pron-bar-fill.low { background: linear-gradient(90deg, #FFC6B0 0%, #F5907A 100%); }
+.pron-bar-num { flex: 0 0 62rpx; text-align: right; font-size: 26rpx; font-weight: 800; color: #6B4F4F; }
+.pron-tip {
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 24rpx;
+  background: #FFF9F5;
+  font-size: 25rpx;
+  color: #8A7A7A;
+  line-height: 1.6;
+}
+.pron-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 22rpx;
+}
+.pron-actions .mini-btn {
+  min-width: 180rpx;
+  min-height: 88rpx;
+  padding: 0 16rpx;
+  font-size: 26rpx;
+  margin: 8rpx 6rpx 0;
+}
+
+/* 通过反馈里的小星评分条 */
+.fb-pron {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin-top: 14rpx;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: #F3FBF7;
+  border: 2rpx solid #D5F0E3;
+}
+.fb-pron-score { font-size: 26rpx; font-weight: 800; color: #2F9E76; margin-right: 14rpx; }
+.fb-pron-sub { font-size: 23rpx; color: #8A9A92; }

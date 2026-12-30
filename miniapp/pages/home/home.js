@@ -1,5 +1,6 @@
 const ds = require('../../utils/dataset.js');
 const store = require('../../utils/store.js');
+const tutorPlan = require('../../utils/pron/pron-tutor.js');
 
 const GREETINGS = [
   '今天也来和拼音小精灵玩吧～',
@@ -18,6 +19,7 @@ Page({
     totalLessons: 8,
     dailyDone: false,
     dailyTip: '8 道综合小题，检测今天的掌握情况',
+    tutorTip: '小星边出题边认识你：读几句就知道哪里要多练啦～',
     lessons: [],
     sound: true,
   },
@@ -65,6 +67,7 @@ Page({
       unlockedCount: lessons.filter((l) => l.unlocked).length,
       totalLessons: lessonsRaw.length,
       dailyDone,
+      tutorTip: tutorPlan.summary(profile),
       greeting: GREETINGS[dayIndex],
       sound: profile.sound !== false,
     });
@@ -82,6 +85,10 @@ Page({
 
   startDaily() {
     wx.navigateTo({ url: '/pages/lesson/lesson?mode=daily' });
+  },
+
+  startTutor() {
+    wx.navigateTo({ url: '/pages/lesson/lesson?mode=tutor' });
   },
 
   goParent() {
