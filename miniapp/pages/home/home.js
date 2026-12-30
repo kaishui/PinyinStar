@@ -131,7 +131,40 @@ Page({
   goParent() {
     wx.navigateTo({ url: '/pages/parent/parent' });
   },
+
+  /** 转发给好友 / 家长群：落地页固定是首页（不带任何 query，目标页无需解析参数） */
+  onShareAppMessage() {
+    return {
+      title: shareTitle(),
+      path: '/pages/home/home',
+    };
+  },
+
+  /** 分享到朋友圈：query 留空，落地页同样是首页 */
+  onShareTimeline() {
+    return {
+      title: shareTitle(),
+      query: '',
+    };
+  },
 });
+
+/** 分享标题：有已掌握（mastery >= 4）的拼音时带上数量，否则用通用标题；任何异常都回退通用标题 */
+function shareTitle() {
+  var fallback = '拼音星球 · 和小星一起学拼音';
+  try {
+    var profile = store.load();
+    var states = (profile && profile.states) || {};
+    var mastered = 0;
+    Object.keys(states).forEach(function (k) {
+      if (states[k] && (states[k].mastery || 0) >= 4) mastered += 1;
+    });
+    if (mastered > 0) return '在拼音星球练了 ' + mastered + ' 个拼音，和我一起玩吧～';
+    return fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
 
 function modeName(mode) {
   const map = {

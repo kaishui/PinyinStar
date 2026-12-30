@@ -39,6 +39,22 @@ Page({
     this.refresh();
   },
 
+  /** 转发给好友 / 家长群（按钮 open-type="share" 触发）：落地页固定首页，不带 query */
+  onShareAppMessage() {
+    return {
+      title: '拼音星球 · 每周听写卡和学习报告，家长一看就懂',
+      path: '/pages/home/home',
+    };
+  },
+
+  /** 分享到朋友圈：query 留空，落地页同样是首页 */
+  onShareTimeline() {
+    return {
+      title: '拼音星球 · 每周听写卡和学习报告，家长一看就懂',
+      query: '',
+    };
+  },
+
   refresh() {
     const profile = store.load();
     const report = store.buildReport(profile);

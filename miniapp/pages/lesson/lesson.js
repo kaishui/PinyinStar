@@ -1052,4 +1052,12 @@ Page({
     const passed = result.score >= TRACE_PASS;
     this.recordAnswer(passed, passed ? null : 'STROKE', { traceScore: result.score });
   },
+
+  /** 转发给好友 / 家长群：落地页固定是首页（不带 lessonId / mode 等参数，目标页无需解析未知 query） */
+  onShareAppMessage() {
+    return {
+      title: '拼音星球 · 和小星一起学拼音',
+      path: '/pages/home/home',
+    };
+  },
 });

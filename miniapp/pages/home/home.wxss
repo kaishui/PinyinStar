@@ -332,3 +332,27 @@
 .goal-done .goal-text { color: #7A62B8; }
 .goal-done .goal-track { background: #EFE6FB; }
 .goal-done .goal-fill { background: linear-gradient(90deg, #D6C6EE, #A98FD6); }
+
+/* ===== 首页小号分享文字按钮（<button open-type="share">） ===== */
+.share-row {
+  margin-top: 18rpx;
+  text-align: center;
+}
+.share-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  margin: 0;
+  padding: 8rpx 30rpx;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #FFE0EA;
+  color: #E4738F;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow: 0 4rpx 10rpx rgba(255, 183, 197, 0.16);
+}
+.share-link::after { border: none; }
+.share-link:active { background: #FFF1F5; }

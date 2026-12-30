@@ -103,5 +103,10 @@
     </view>
   </view>
 
+  <!-- 小号分享入口：open-type="share" 触发 home.js 的 onShareAppMessage（落地页 /pages/home/home） -->
+  <view class="share-row">
+    <button class="share-link" open-type="share">📤 分享给好朋友</button>
+  </view>
+
   <view class="footer-note">全部进度只保存在本机 · 无账号 · 无广告</view>
 </view>
