@@ -1,0 +1,88 @@
+<view class="home">
+  <!-- 顶部欢迎卡 -->
+  <view class="hero">
+    <view class="mascot">
+      <view class="ear ear-left"></view>
+      <view class="ear ear-right"></view>
+      <view class="face">
+        <view class="eye eye-left"></view>
+        <view class="eye eye-right"></view>
+        <view class="blush blush-left"></view>
+        <view class="blush blush-right"></view>
+        <view class="smile"></view>
+      </view>
+      <view class="bow">
+        <view class="bow-wing wing-left"></view>
+        <view class="bow-wing wing-right"></view>
+        <view class="bow-knot"></view>
+      </view>
+    </view>
+    <view class="hero-text">
+      <view class="hello">嗨～我是拼音小精灵</view>
+      <view class="greeting">{{greeting}}</view>
+    </view>
+    <view class="star-badge">
+      <text class="star-icon">★</text>
+      <text class="star-num">{{totalStars}}/{{maxStars}}</text>
+    </view>
+  </view>
+
+  <!-- 数据概览 -->
+  <view class="stat-row">
+    <view class="stat-card">
+      <view class="stat-num">{{unlockedCount}}/{{totalLessons}}</view>
+      <view class="stat-label">已解锁关卡</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-num">{{masteredCount}}</view>
+      <view class="stat-label">已掌握音字</view>
+    </view>
+    <view class="stat-card stat-parent" bindtap="goParent">
+      <view class="stat-num">家长</view>
+      <view class="stat-label">学习报告 ›</view>
+    </view>
+  </view>
+
+  <!-- 每日挑战 -->
+  <view class="daily {{dailyDone ? 'daily-done' : ''}}" bindtap="startDaily">
+    <view class="daily-left">
+      <view class="daily-title">{{dailyDone ? '今日挑战已完成 ✓' : '每日挑战'}}</view>
+      <view class="daily-tip">{{dailyDone ? '明天再来挑战新的题目吧～' : dailyTip}}</view>
+    </view>
+    <view class="daily-btn">{{dailyDone ? '已完成' : '开始'}}</view>
+  </view>
+
+  <!-- 关卡地图 -->
+  <view class="section-title">
+    <text class="section-icon">🎀</text>
+    <text>闯关地图</text>
+  </view>
+
+  <view class="lesson-list">
+    <view
+      wx:for="{{lessons}}"
+      wx:key="id"
+      class="lesson-card {{item.unlocked ? '' : 'locked'}}"
+      data-id="{{item.id}}"
+      data-unlocked="{{item.unlocked}}"
+      bindtap="startLesson"
+    >
+      <view class="lesson-index">{{item.unlocked ? item.index : '🔒'}}</view>
+      <view class="lesson-main">
+        <view class="lesson-title">{{item.title}}</view>
+        <view class="lesson-sub">{{item.subtitle}}</view>
+        <view class="lesson-modes">{{item.modes}}</view>
+      </view>
+      <view class="lesson-stars">
+        <text
+          wx:for="{{item.starIcons}}"
+          wx:for-item="s"
+          wx:key="key"
+          class="lesson-star {{s.on ? 'on' : ''}}"
+        >★</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="footer-note">全部进度只保存在本机 · 无账号 · 无广告</view>
+</view>

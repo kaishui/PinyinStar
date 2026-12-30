@@ -1,0 +1,140 @@
+<view class="lesson">
+  <!-- 顶部进度 -->
+  <view class="topbar">
+    <view class="topbar-title">{{lessonTitle}}</view>
+    <view class="topbar-progress">第 {{qIndex + 1}} / {{qTotal}} 题</view>
+  </view>
+  <view class="progress-track">
+    <view class="progress-fill" style="width: {{progressPct}}%"></view>
+  </view>
+
+  <!-- 结算页 -->
+  <view wx:if="{{finished}}" class="finish card">
+    <view class="finish-emoji">{{summary.stars >= 2 ? '🏆' : (summary.stars >= 1 ? '🌸' : '🌱')}}</view>
+    <view class="finish-title">{{summary.title}}</view>
+    <view class="finish-stars">
+      <text wx:for="{{summary.starIcons}}" wx:for-item="s" wx:key="key" class="finish-star {{s.on ? 'on' : ''}}">★</text>
+    </view>
+    <view class="finish-line">答对 {{summary.correct}} / {{summary.total}} 题</view>
+    <view class="finish-tip">{{summary.tip}}</view>
+    <button class="btn again-btn" bindtap="backHome">🏠 回到地图</button>
+    <button class="btn btn-mint again-btn" bindtap="againSession">🔁 再练一次</button>
+  </view>
+
+  <!-- 答题区 -->
+  <view wx:if="{{!finished && question}}" class="stage">
+    <view class="card question-card">
+      <view class="prompt">{{question.prompt}}</view>
+
+      <!-- 点读卡 -->
+      <block wx:if="{{question.type === 'READ_CARD'}}">
+        <view class="big-card" bindtap="onPlayAudio">
+          <view class="big-pinyin">{{question.main}}</view>
+          <view class="big-sub">{{question.sub}}</view>
+          <view class="speaker">🔊 点我听一听</view>
+        </view>
+        <view class="mnemonic">{{question.mnemonic}}</view>
+        <button class="btn btn-mint main-action" bindtap="onCardDone">{{question.actionText}}</button>
+      </block>
+
+      <!-- 听音选卡 / 四声 / 拼读积木 / 认字 -->
+      <block wx:if="{{question.type === 'LISTEN_PICK' || question.type === 'TONE_DRILL' || question.type === 'BLEND' || question.type === 'PICK_HANZI'}}">
+        <view wx:if="{{question.type === 'BLEND' && question.tiles}}" class="tiles">
+          <block wx:for="{{question.tiles}}" wx:key="label">
+            <view class="tile">
+              <view class="tile-label">{{item.label}}</view>
+              <view wx:if="{{item.sub}}" class="tile-sub">{{item.sub}}</view>
+            </view>
+            <view wx:if="{{index < question.tiles.length - 1}}" class="tile-op">+</view>
+          </block>
+          <view class="tile-op">=</view>
+          <view class="tile tile-q">?</view>
+        </view>
+
+        <view wx:if="{{question.type === 'TONE_DRILL' || question.type === 'PICK_HANZI'}}" class="drill-main">
+          <view class="drill-pinyin">{{question.main}}</view>
+          <view wx:if="{{question.sub}}" class="drill-sub">{{question.sub}}</view>
+        </view>
+
+        <view class="speaker-btn" bindtap="onPlayAudio">🔊 再听一遍</view>
+
+        <view class="options">
+          <view
+            wx:for="{{question.options}}"
+            wx:key="key"
+            class="option {{selectedKey === item.key ? (feedback.ok ? 'opt-correct' : 'opt-wrong') : ''}}"
+            data-key="{{item.key}}"
+            bindtap="onSelectOption"
+          >
+            <view class="option-label">{{item.label}}</view>
+            <view wx:if="{{item.sub}}" class="option-sub">{{item.sub}}</view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 跟读 -->
+      <block wx:if="{{question.type === 'FOLLOW_READ'}}">
+        <view class="big-card" bindtap="onDemo">
+          <view class="big-pinyin">{{question.main}}</view>
+          <view class="big-sub">{{question.sub}}</view>
+          <view class="speaker">🔊 点我听示范</view>
+        </view>
+
+        <view class="record-area">
+          <view
+            class="mic-btn {{recording ? 'mic-recording' : ''}} {{recorded ? 'mic-done' : ''}}"
+            bindtouchstart="onRecordStart"
+            bindtouchend="onRecordEnd"
+            bindtouchcancel="onRecordEnd"
+          >
+            <view class="mic-icon">🎤</view>
+            <view class="mic-text">{{recording ? '正在听你读…' : (recorded ? '录好啦～' : '按住说话')}}</view>
+          </view>
+          <view wx:if="{{recordTip}}" class="record-tip">{{recordTip}}</view>
+
+          <view wx:if="{{recorded}}" class="record-actions">
+            <button class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+            <button class="btn btn-soft mini-btn" bindtap="onRetryRecord">再读一次</button>
+            <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 读对啦</button>
+          </view>
+        </view>
+      </block>
+
+      <!-- 描红 -->
+      <block wx:if="{{question.type === 'TRACE'}}">
+        <view class="trace-head">
+          <text class="trace-char">{{question.main}}</text>
+          <text class="trace-pinyin">{{question.sub}}</text>
+        </view>
+        <canvas
+          type="2d"
+          id="traceCanvas"
+          class="trace-canvas"
+          bindtouchstart="onTraceStart"
+          catchtouchmove="onTraceMove"
+          bindtouchend="onTraceEnd"
+          bindtouchcancel="onTraceEnd"
+        ></canvas>
+        <view class="trace-actions">
+          <button class="btn btn-soft mini-btn" bindtap="onTraceClear">🧽 清空</button>
+          <button class="btn btn-mint mini-btn" bindtap="onTraceCheck">✏️ 我描好啦</button>
+        </view>
+        <view wx:if="{{traceScore !== null}}" class="trace-score">描红得分：{{traceScore}} 分（{{traceScore >= tracePassLine ? '通过' : '再试试'}}）</view>
+      </block>
+    </view>
+
+    <!-- 判题反馈 -->
+    <view wx:if="{{feedback}}" class="feedback {{feedback.ok ? 'fb-ok' : 'fb-no'}}">
+      <view class="fb-title">{{feedback.ok ? '🎉 ' : '🌷 '}}{{feedback.title}}</view>
+      <view wx:if="{{feedback.stars}}" class="fb-stars">
+        <text wx:for="{{feedback.stars}}" wx:for-item="s" wx:key="key" class="fb-star {{s.on ? 'on' : ''}}">★</text>
+      </view>
+      <view wx:if="{{feedback.showAnswer}}" class="fb-answer">正确答案：{{feedback.showAnswer}}</view>
+      <view wx:if="{{feedback.tip}}" class="fb-tip">{{feedback.tip}}</view>
+      <view class="fb-actions">
+        <button wx:if="{{feedback.canReplay}}" class="btn btn-soft mini-btn" bindtap="onPlayAudio">🔊 再听一听</button>
+        <button class="btn mini-btn" bindtap="onNext">下一题 →</button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/lesson/lesson",
+    "pages/parent/parent"
+  ],
+  "window": {
+    "navigationBarTitleText": "拼音星球",
+    "navigationBarBackgroundColor": "#FFB7C5",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#FFF9F5",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

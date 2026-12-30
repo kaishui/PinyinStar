@@ -26,3 +26,8 @@ app/src/main/assets/audio/cmn/*.ogg
 # 本地打包输出
 /build/
 dist/
+
+# 小程序本地依赖
+miniapp/node_modules/
+miniapp/package-lock.json
+miniapp/.workbuddy/

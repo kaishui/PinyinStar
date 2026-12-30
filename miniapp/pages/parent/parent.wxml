@@ -1,0 +1,72 @@
+<view class="parent">
+  <view class="report-head card">
+    <view class="report-title">学习报告</view>
+    <view class="report-sub">以下数据只保存在本机，不会上传，也没有账号</view>
+    <view class="progress-wrap">
+      <view class="progress-track">
+        <view class="progress-fill" style="width: {{masteredPct}}%"></view>
+      </view>
+      <view class="progress-text">平均掌握度 {{masteredPct}}%</view>
+    </view>
+  </view>
+
+  <view class="stat-grid">
+    <view class="stat-card">
+      <view class="stat-num">{{totalStars}}/{{maxStars}}</view>
+      <view class="stat-label">获得星星</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-num">{{practiced}}</view>
+      <view class="stat-label">练过的题项</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-num">{{totalAttempts}}</view>
+      <view class="stat-label">累计作答</view>
+    </view>
+    <view class="stat-card">
+      <view class="stat-num">{{avgLatency}}</view>
+      <view class="stat-label">平均每题用时</view>
+    </view>
+  </view>
+
+  <view class="section-title">🌈 需要多练的音</view>
+  <view wx:if="{{weakTags.length}}" class="card weak-card">
+    <view wx:for="{{weakTags}}" wx:key="tag" class="weak-item">
+      <view class="weak-left">
+        <view class="weak-label">{{item.label}}</view>
+        <view wx:if="{{item.sample}}" class="weak-sample">{{item.sample}}</view>
+      </view>
+      <view class="weak-count">错过 {{item.count}} 次</view>
+    </view>
+  </view>
+  <view wx:else class="card empty-card">
+    <view wx:if="{{hasProgress}}">目前还没有集中出错的地方，继续保持～</view>
+    <view wx:else>还没有练习记录，去闯关地图开始第一关吧～</view>
+  </view>
+
+  <view class="section-title">⚙️ 设置</view>
+  <view class="card setting-card">
+    <view class="setting-row">
+      <view class="setting-text">
+        <view class="setting-title">示范音</view>
+        <view class="setting-sub">关闭后不再自动播放点读与示范音</view>
+      </view>
+      <switch checked="{{sound}}" color="#F58FA6" bindchange="toggleSound" />
+    </view>
+  </view>
+
+  <view class="section-title">📄 说明</view>
+  <view class="card setting-card">
+    <view class="link-row" bindtap="aboutApp">
+      <text>关于拼音星球</text>
+      <text class="arrow">›</text>
+    </view>
+    <view class="link-row" bindtap="aboutLicenses">
+      <text>素材与许可说明</text>
+      <text class="arrow">›</text>
+    </view>
+  </view>
+
+  <button class="btn btn-soft reset-btn" bindtap="resetProgress">清空学习进度</button>
+  <view class="footnote">本小程序不采集儿童个人信息 · 无广告 · 无账号</view>
+</view>

@@ -1,0 +1,73 @@
+/* 拼音星球 · 可爱少女风全局样式
+   色板：樱花粉 #FFB7C5 / 奶油白 #FFF9F5 / 薄荷绿 #A8E6CF / 香芋紫 #C9B6E4 / 蜜桃橙 #FFD3B6 / 焦糖棕 #6B4F4F */
+page {
+  min-height: 100%;
+  background: #FFF9F5;
+  color: #6B4F4F;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+view, text, button { box-sizing: border-box; }
+
+.card {
+  background: #FFFFFF;
+  border-radius: 48rpx;
+  padding: 32rpx;
+  border: 4rpx solid #FFE4EC;
+  box-shadow: 0 12rpx 28rpx rgba(255, 183, 197, 0.24);
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 112rpx;
+  padding: 0 48rpx;
+  border-radius: 999rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #FFA3B8, #F58FA6);
+  box-shadow: 0 12rpx 24rpx rgba(245, 143, 166, 0.4);
+  border: 6rpx solid #FFFFFF;
+  line-height: 1.2;
+}
+
+.btn::after { border: none; }
+
+.btn-soft {
+  background: #FFFFFF;
+  color: #E4738F;
+  border: 4rpx solid #FFD3DF;
+  box-shadow: 0 8rpx 18rpx rgba(255, 183, 197, 0.2);
+}
+
+.btn-mint {
+  background: linear-gradient(135deg, #B9EEDB, #8FDCBE);
+  color: #2E7D5E;
+  box-shadow: 0 12rpx 24rpx rgba(168, 230, 207, 0.42);
+}
+
+.btn-taro {
+  background: linear-gradient(135deg, #D6C6EE, #B49DE0);
+  color: #FFFFFF;
+  box-shadow: 0 12rpx 24rpx rgba(201, 182, 228, 0.42);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 22rpx;
+  border-radius: 999rpx;
+  background: #FFE4EC;
+  color: #E4738F;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.muted { color: #A88A8A; }
+.center { text-align: center; }
+.row { display: flex; align-items: center; }
+.gap { height: 24rpx; }
