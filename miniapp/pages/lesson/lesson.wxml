@@ -92,9 +92,9 @@
           </view>
           <view wx:if="{{recordTip}}" class="record-tip">{{recordTip}}</view>
 
-          <view wx:if="{{recorded}}" class="record-actions">
-            <button class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
-            <button class="btn btn-soft mini-btn" bindtap="onRetryRecord">再读一次</button>
+          <view wx:if="{{recorded || recordBlocked}}" class="record-actions">
+            <button wx:if="{{recorded}}" class="btn btn-soft mini-btn" bindtap="onReplayRecord">▶ 听听我的</button>
+            <button wx:if="{{recorded}}" class="btn btn-soft mini-btn" bindtap="onRetryRecord">再读一次</button>
             <button class="btn btn-mint mini-btn" bindtap="onSelfPass">⭐ 读对啦</button>
           </view>
         </view>

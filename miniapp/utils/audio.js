@@ -88,14 +88,21 @@ function getRecorder() {
 function startRecord(options, onStop) {
   const opts = options || {};
   recorderStopHandler = onStop;
-  const r = getRecorder();
-  r.start({
-    duration: opts.duration || 8000,
-    sampleRate: 16000,
-    numberOfChannels: 1,
-    encodeBitRate: 48000,
-    format: 'mp3',
-  });
+  try {
+    const r = getRecorder();
+    r.start({
+      duration: opts.duration || 8000,
+      sampleRate: 16000,
+      numberOfChannels: 1,
+      encodeBitRate: 48000,
+      format: 'mp3',
+    });
+  } catch (e) {
+    // 隐私接口未声明 / 基础库不支持时不让页面崩溃
+    const h = recorderStopHandler;
+    recorderStopHandler = null;
+    if (h) h({ error: (e && e.message) || true });
+  }
 }
 
 function stopRecord() {

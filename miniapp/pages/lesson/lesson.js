@@ -68,6 +68,7 @@ Page({
     // 跟读
     recording: false,
     recorded: false,
+    recordBlocked: false,
     recordPath: '',
     recordTip: '',
     // 描红
@@ -194,6 +195,7 @@ Page({
       selectedKey: '',
       recording: false,
       recorded: false,
+      recordBlocked: false,
       recordPath: '',
       recordTip: '',
       traceScore: null,
@@ -567,11 +569,15 @@ Page({
 
   onRecordStart() {
     if (this.answered || this.data.recording || this.data.recorded) return;
-    wx.authorize({
-      scope: 'scope.record',
-      success: () => this.beginRecord(),
-      fail: () => this.handleMicFail(),
-    });
+    try {
+      wx.authorize({
+        scope: 'scope.record',
+        success: () => this.beginRecord(),
+        fail: () => this.handleMicFail(),
+      });
+    } catch (e) {
+      this.handleMicFail();
+    }
   },
 
   beginRecord() {
@@ -579,8 +585,7 @@ Page({
     this.setData({ recording: true, recordTip: '正在听你读哦，读完松开～' });
     audio.startRecord({ duration: 8000 }, (res) => {
       if (res && res.error) {
-        this.setData({ recording: false, recordTip: '' });
-        wx.showToast({ title: '录音没成功，再试一次吧', icon: 'none' });
+        this.recordUnavailable();
         return;
       }
       const duration = res.duration || 0;
@@ -619,23 +624,51 @@ Page({
 
   onSelfPass() {
     if (this.answered) return;
-    if (!this.data.recorded) {
+    if (!this.data.recorded && !this.data.recordBlocked) {
       wx.showToast({ title: '先按住小话筒读一读哦', icon: 'none' });
       return;
     }
     this.recordAnswer(true, null, {});
   },
 
-  handleMicFail() {
-    wx.showModal({
-      title: '需要麦克风',
-      content: '跟读要用到话筒哦～ 可以在设置里把麦克风权限打开。',
-      confirmText: '去设置',
-      cancelText: '先不读',
-      success: (res) => {
-        if (res.confirm) wx.openSetting({});
-      },
+  // 设备不支持录音 / 未授权 / 隐私接口不可用时：降级为「听示范 + 自己判断」，不阻塞闯关
+  recordUnavailable() {
+    this.setData({
+      recording: false,
+      recorded: false,
+      recordBlocked: true,
+      recordPath: '',
+      recordTip: '这台设备暂时录不了音，听完示范后点「我读对啦」也可以继续～',
     });
+  },
+
+  handleMicFail() {
+    // 微信隐私指引或系统权限未开启时，直接走降级，避免孩子卡在跟读题
+    const self = this;
+    try {
+      wx.getSetting({
+        success: (res) => {
+          const auth = res && res.authSetting ? res.authSetting['scope.record'] : undefined;
+          self.recordUnavailable();
+          if (auth === false) {
+            // 明确被拒绝过：额外给一个去系统设置的入口
+            self.setData({ recordTip: '麦克风还没打开，仍可点「我读对啦」继续，或去设置里开启录音权限～' });
+            wx.showModal({
+              title: '需要麦克风',
+              content: '跟读要用到话筒哦～ 可以在设置里把麦克风权限打开，也可以先听完示范自己判断。',
+              confirmText: '去设置',
+              cancelText: '先不读',
+              success: (r) => {
+                if (r.confirm) wx.openSetting({});
+              },
+            });
+          }
+        },
+        fail: () => self.recordUnavailable(),
+      });
+    } catch (e) {
+      self.recordUnavailable();
+    }
   },
 
   // ===== 描红 =====
