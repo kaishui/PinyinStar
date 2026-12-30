@@ -1,0 +1,24 @@
+# Gradle / Android 构建产物
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 离线模型与下载缓存（体积大，按需在 Wi-Fi 下由家长中心下载）
+*.gguf
+*.litertlm
+*.onnx
+*.part
+*.zip
+app/src/main/assets/audio/cmn/*.mp3
+app/src/main/assets/audio/cmn/*.wav
+app/src/main/assets/audio/cmn/*.ogg
+
+# Kotlin 编译器临时日志
+.kotlin/

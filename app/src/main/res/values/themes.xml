@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 基础主题：不依赖 AppCompat，供 Jetpack Compose setContent 使用 -->
+    <style name="Theme.PinyinStar" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pinyin_cream_white</item>
+        <item name="android:statusBarColor">@color/pinyin_cream_white</item>
+        <item name="android:navigationBarColor">@color/pinyin_cream_white</item>
+        <item name="android:colorAccent">@color/pinyin_sakura_pink</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <color name="pinyin_sakura_pink">#FFB7C5</color>
+    <color name="pinyin_cream_white">#FFF9F5</color>
+    <color name="pinyin_mint_green">#A8E6CF</color>
+    <color name="pinyin_taro_purple">#C9B6E4</color>
+    <color name="pinyin_caramel_brown">#6B4F4F</color>
+    <color name="pinyin_peach_orange">#FFD3B6</color>
+    <color name="pinyin_blush_pink">#FFE4EC</color>
+</resources>

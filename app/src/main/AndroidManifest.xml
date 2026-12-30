@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 仅在 Wi-Fi 下按需下载离线模型与 audio-cmn 音节包；不上传任何儿童数据 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 跟读评测：16kHz PCM 在设备端即时评分，不落盘、不上传 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 预留给长时间下载/录音的前台服务（Android 14+ 如需前台服务类型另需 FOREGROUND_SERVICE_MICROPHONE / DATA_SYNC） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- 无麦克风硬件或拒绝录音权限时仍可安装并游玩点读、拼读、听音选卡、描红等题型 -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <application
+        android:name=".PinyinStarApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PinyinStar"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.PinyinStar"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

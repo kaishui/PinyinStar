@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">拼音星球 PinyinStar</string>
+
+    <!-- 首页 -->
+    <string name="home_title">拼音星球</string>
+    <string name="home_subtitle">和拼音小精灵一起，甜甜地学会拼音～</string>
+    <string name="home_welcome">欢迎来到拼音星球！今天也一起和拼音小精灵学拼音吧～</string>
+    <string name="home_daily_challenge">每日小挑战</string>
+    <string name="home_daily_done">今日挑战已完成</string>
+    <string name="home_parent_center">家长中心</string>
+    <string name="home_course_map">闯关地图</string>
+    <string name="home_locked_hint">先完成前一关哦</string>
+    <string name="home_full_stars">满星通关！</string>
+    <string name="home_go">去闯关 →</string>
+
+    <!-- 题型标题 -->
+    <string name="type_read_card">点读小卡片</string>
+    <string name="type_tone_drill">四声小火车</string>
+    <string name="type_blend">拼读积木屋</string>
+    <string name="type_listen_pick">听听找一找</string>
+    <string name="type_follow_read">跟着读一读</string>
+    <string name="type_trace">描红小画家</string>
+    <string name="type_pick_hanzi">看图选汉字</string>
+
+    <!-- 练习通用 -->
+    <string name="btn_play">点我听一听</string>
+    <string name="btn_replay">示范重听</string>
+    <string name="btn_next">下一题 →</string>
+    <string name="btn_back">返回</string>
+    <string name="btn_slow">慢一点听</string>
+    <string name="btn_hold_to_record">按住说话</string>
+    <string name="btn_recording">录音中…</string>
+    <string name="btn_trace_submit">描好啦，交给老师看看</string>
+    <string name="btn_undo">撤销</string>
+    <string name="btn_redo">重做</string>
+    <string name="btn_clear">清空</string>
+    <string name="hint_mouth">看着小嘴巴，慢慢把音发饱满，不着急哦～</string>
+    <string name="hint_mic_denied">先允许使用麦克风，小精灵才能听到你哦～</string>
+    <string name="hint_low_voice">声音有点小，靠近话筒再读一遍，不着急～</string>
+    <string name="feedback_passed">太棒啦，小精灵为你鼓掌！</string>
+    <string name="feedback_retry">没关系，再练一次就更棒啦～</string>
+
+    <!-- 四声 -->
+    <string name="tone_1">一声 · 平平的</string>
+    <string name="tone_2">二声 · 往上扬</string>
+    <string name="tone_3">三声 · 拐个小弯</string>
+    <string name="tone_4">四声 · 往下滑</string>
+
+    <!-- 家长中心 -->
+    <string name="parent_title">家长中心</string>
+    <string name="parent_subtitle">学习报告 · 离线模型 · 隐私与设置</string>
+    <string name="parent_report">学习报告</string>
+    <string name="parent_mastery">平均掌握度</string>
+    <string name="parent_practice_count">累计练习</string>
+    <string name="parent_latency">平均作答延迟</string>
+    <string name="parent_stars">收集星星</string>
+    <string name="parent_weak_tags">薄弱音标签</string>
+    <string name="parent_downloads">模型下载管理</string>
+    <string name="parent_wifi_on">Wi-Fi 已连接 · 可按需下载</string>
+    <string name="parent_wifi_off">当前非 Wi-Fi · 已暂停大文件下载</string>
+    <string name="parent_volume_speed">音量与语速</string>
+    <string name="parent_privacy">隐私说明</string>
+    <string name="parent_licenses">开源许可证致谢</string>
+    <string name="parent_privacy_text">全部学习记录仅保存在本机，麦克风仅用于端侧跟读评测，录音不落盘、不上传；模型仅在 Wi-Fi 下按需下载，可随时删除。</string>
+    <string name="parent_license_text">Kokoro-82M、Qwen3-0.6B、sherpa-onnx（Apache-2.0）；audio-cmn 真人普通话音节包（CC BY-SA 4.0）；Jetpack Compose / Material3（Apache-2.0）。</string>
+</resources>
